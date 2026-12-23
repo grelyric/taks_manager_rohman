@@ -1442,6 +1442,7 @@
   </div>
   <div class="header-actions">
     <button class="ghost" id="btn-cloud-sync" onclick="bukaModalCloud()" title="Pengaturan sinkronisasi real-time ke Firebase Firestore">Cloud Sync: OFF</button>
+    <button class="ghost" id="btn-panduan" onclick="bukaModalPanduan()" title="Buka Buku Panduan penggunaan Task Manager">Buku Panduan</button>
     <div class="menu-wrap">
       <button class="ghost" id="btn-header-menu" onclick="toggleHeaderMenu(event)">Menu</button>
       <div class="menu-dropdown hidden" id="header-menu-dropdown">
@@ -15466,6 +15467,68 @@
   </div>
 </div>
 
+<!-- MODAL BUKU PANDUAN -->
+<div class="modal-backdrop hidden" id="modal-panduan" onclick="if(event.target===this) tutupModalPanduan()">
+  <div class="modal-box" style="max-width:740px;max-height:86vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <h2>Buku Panduan — Task Manager IT</h2>
+      <button class="ghost small" onclick="tutupModalPanduan()">Tutup</button>
+    </div>
+    <div style="overflow-y:auto;padding-right:6px;font-size:13px;line-height:1.65;color:var(--t2);display:flex;flex-direction:column;gap:14px;">
+
+      <div style="padding:12px 14px;border-radius:8px;background:var(--bg-card);border:1px solid var(--line);">
+        <div style="font-weight:600;color:var(--t1);margin-bottom:4px;">1. Cara Kerja Penyimpanan &amp; Sinkronisasi</div>
+        <ul style="padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+          <li><b>Auto-Save Browser:</b> Setiap perubahan otomatis tersimpan di browser (<code>localStorage</code>), jadi aman saat refresh.</li>
+          <li><b>Cloud Sync (Firebase Firestore):</b> Jika status di pojok kanan atas bertuliskan <b style="color:var(--green);">Cloud: Tersinkron</b>, semua perubahan otomatis tersimpan ke database online dalam &lt; 1 detik dan langsung muncul di perangkat lain (HP/laptop) yang membuka link yang sama.</li>
+          <li><b>Mode Offline:</b> Jika internet terputus, aplikasi tetap bisa dipakai normal di browser.</li>
+        </ul>
+      </div>
+
+      <div style="padding:12px 14px;border-radius:8px;background:var(--bg-card);border:1px solid var(--line);">
+        <div style="font-weight:600;color:var(--t1);margin-bottom:6px;">2. Fungsi 6 Tab Utama</div>
+        <ul style="padding-left:18px;display:flex;flex-direction:column;gap:5px;">
+          <li><b>Tugas Utama:</b> Mengelola daftar proyek dan tugas. Anda bisa tambah proyek/tugas, ubah status (<i>To-Do, Dikerjakan, Selesai di Lokal, Selesai di Staging, Review SPV, Blocked, Selesai di Main</i>), atur prioritas, PIC, deadline, drag &amp; drop untuk mengurutkan atau memindah tugas antar proyek, serta klik <b>Atur</b> untuk detail lengkap atau <b>WA</b> untuk format pesan WhatsApp.</li>
+          <li><b>Catatan:</b> Tempat mencatat ide, permintaan mendadak, atau catatan SPV. Catatan bisa difilter, diubah jadi tugas proyek, atau dimasukkan ke daftar To-Do.</li>
+          <li><b>To-Do:</b> Daftar fokus tugas harian/terdekat yang terhubung langsung ke tugas proyek atau catatan sumbernya (jika status di To-Do diubah, sumbernya ikut berubah).</li>
+          <li><b>Timeline:</b> Menampilkan jadwal pekerjaan berdasarkan <i>Tanggal Mulai</i> dan <i>Deadline</i>, lengkap dengan template kirim jadwal ke WA.</li>
+          <li><b>Laporan:</b> Ringkasan progres per proyek &amp; PIC yang rapi untuk dicetak / disimpan sebagai PDF.</li>
+          <li><b>Selesai:</b> Arsip semua tugas yang sudah selesai dikerjakan beserta tanggal selesainya.</li>
+        </ul>
+      </div>
+
+      <div style="padding:12px 14px;border-radius:8px;background:var(--bg-card);border:1px solid var(--line);">
+        <div style="font-weight:600;color:var(--t1);margin-bottom:6px;">3. Tombol Header &amp; Isi Dropdown Menu</div>
+        <ul style="padding-left:18px;display:flex;flex-direction:column;gap:5px;">
+          <li><b>Cloud Sync (Tombol Status):</b> Melihat status koneksi Firebase, mengganti <i>Workspace ID</i>, atau melakukan <b>Tarik dari Cloud</b> / <b>Push Lokal ke Cloud</b> secara manual.</li>
+          <li><b>Menu → Pengaturan Cloud (Firebase):</b> Jalan pintas ke pengaturan Cloud Sync.</li>
+          <li><b>Menu → Kelola Tim:</b> Menambah, mengedit, atau menghapus anggota tim (PIC), beserta role dan warna badge-nya.</li>
+          <li><b>Menu → Kunci Data (ON/OFF):</b> Jika <b>ON</b>, tombol hapus tugas/proyek/catatan dan <i>Reset Semua Data</i> dikunci agar tidak terhapus tidak sengaja.</li>
+          <li><b>Menu → Pengingat Deadline:</b> Membuka pop-up daftar tugas yang terlambat, deadline hari ini/besok, <i>Blocked</i>, atau menunggu <i>Review SPV</i>.</li>
+          <li><b>Menu → Auto-Save File Lokal:</b> Menghubungkan halaman ini dengan file <code>.html</code> di komputer Anda (khusus penggunaan file lokal).</li>
+          <li><b>Menu → Simpan Salinan HTML:</b> Mengunduh file <code>task-manager.html</code> lengkap berisi seluruh data terbaru sebagai arsip offline.</li>
+          <li><b>Menu → Export JSON:</b> Mengunduh backup data dalam format <code>.json</code> yang ringan.</li>
+          <li><b>Menu → Import JSON:</b> Memulihkan data dari file backup <code>.json</code> (otomatis ikut tersinkron ke Cloud jika Cloud Sync aktif).</li>
+          <li><b>Menu → Reset Semua Data:</b> Menghapus seluruh proyek, catatan, to-do, dan arsip selesai (hanya bisa dijalankan jika <i>Kunci Data</i> dalam keadaan OFF).</li>
+        </ul>
+      </div>
+
+      <div style="padding:12px 14px;border-radius:8px;background:var(--bg-input);border:1px solid var(--line);">
+        <div style="font-weight:600;color:var(--t1);margin-bottom:4px;">4. Tips Cepat</div>
+        <ul style="padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+          <li>Aktifkan <b>Kunci Data: ON</b> saat pemakaian harian agar tidak sengaja menghapus tugas.</li>
+          <li>Lakukan <b>Export JSON</b> secara berkala sebagai cadangan tambahan di komputer/Google Drive.</li>
+          <li>Jika membuka dari perangkat baru dan data belum muncul, cek tombol <b>Cloud</b> di kanan atas — pastikan statusnya <b>Cloud: Tersinkron</b> dengan <i>Workspace ID</i> yang sama.</li>
+        </ul>
+      </div>
+
+    </div>
+    <div style="display:flex;justify-content:flex-end;padding-top:12px;margin-top:12px;border-top:1px solid var(--line);">
+      <button class="primary" type="button" onclick="tutupModalPanduan()">Mengerti</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ============================================================
    DATA AWAL — hanya dipakai saat pertama kali buka
@@ -18775,6 +18838,14 @@ function disconnectCloud() {
   cloudDb = null;
   try { localStorage.removeItem(CLOUD_CONFIG_KEY); } catch (e) {}
   updateCloudUI('off');
+}
+
+function bukaModalPanduan() {
+  document.getElementById('modal-panduan').classList.remove('hidden');
+}
+
+function tutupModalPanduan() {
+  document.getElementById('modal-panduan').classList.add('hidden');
 }
 
 // Init
