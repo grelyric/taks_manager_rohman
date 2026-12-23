@@ -1437,18 +1437,20 @@
     <h1>Task Manager IT — SPV Workspace</h1>
     <div class="info">
       Data otomatis tersimpan di browser (anti-hilang saat refresh).
-      Klik <b>Simpan ke File HTML</b> untuk backup / pindah device.
+      Hubungkan <b>Cloud Sync (Firebase)</b> untuk sinkronisasi real-time antar perangkat.
     </div>
   </div>
   <div class="header-actions">
-    <button class="success" id="btn-save-progress" onclick="saveProgressHtml()" title="Klik 1x untuk menghubungkan file HTML agar setiap perubahan otomatis tersimpan ke file">Auto-Save File: AKTIF</button>
+    <button class="ghost" id="btn-cloud-sync" onclick="bukaModalCloud()" title="Pengaturan sinkronisasi real-time ke Firebase Firestore">Cloud Sync: OFF</button>
     <div class="menu-wrap">
       <button class="ghost" id="btn-header-menu" onclick="toggleHeaderMenu(event)">Menu</button>
       <div class="menu-dropdown hidden" id="header-menu-dropdown">
+        <button type="button" class="menu-item" onclick="tutupHeaderMenu(); bukaModalCloud()">Pengaturan Cloud (Firebase)</button>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); bukaModalTim()">Kelola Tim</button>
         <button type="button" class="menu-item" id="btn-lock" onclick="toggleLock()">Kunci Data: OFF</button>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); cekPengingatRefresh(true)">Pengingat Deadline</button>
         <div class="menu-sep"></div>
+        <button type="button" class="menu-item" id="btn-save-progress" onclick="tutupHeaderMenu(); saveProgressHtml()">Auto-Save File Lokal: OFF</button>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); simpanKeFile()">Simpan Salinan HTML</button>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); exportJson()">Export JSON</button>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); document.getElementById('file-import').click()">Import JSON</button>
@@ -15418,6 +15420,52 @@
   </div>
 </div>
 
+<!-- MODAL CLOUD SYNC (FIREBASE FIRESTORE) -->
+<div class="modal-backdrop hidden" id="modal-cloud" onclick="if(event.target===this) tutupModalCloud()">
+  <div class="modal-box" style="max-width:640px;">
+    <div class="modal-head">
+      <h2>Cloud Sync (Firebase Firestore)</h2>
+      <button class="ghost small" onclick="tutupModalCloud()">Tutup</button>
+    </div>
+    <div id="cloud-status-banner" style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg-input);font-size:12.5px;color:var(--t2);margin-bottom:14px;">
+      Status: Belum terhubung ke Firebase. Data saat ini tersimpan di browser lokal (localStorage).
+    </div>
+    <div class="form-field" style="margin-bottom:12px;">
+      <label>Workspace ID (sama di semua perangkat agar data tersinkron)</label>
+      <input type="text" id="cloud-workspace-id" placeholder="rohman-spv" value="rohman-spv">
+    </div>
+    <div class="form-field" style="margin-bottom:12px;">
+      <label>Paste <code>firebaseConfig</code> (JSON atau kode dari Firebase Console)</label>
+      <textarea id="cloud-config-input" rows="7" style="font-family:monospace;font-size:12px;" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "nama-project.firebaseapp.com",
+  "projectId": "nama-project",
+  "storageBucket": "nama-project.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'></textarea>
+    </div>
+    <div style="font-size:11.5px;color:var(--t3);line-height:1.6;margin-bottom:14px;padding:10px 12px;border-radius:8px;background:var(--bg-card);border:1px solid var(--line);">
+      <b style="color:var(--t2);">Cara setup singkat:</b><br>
+      1. Buka <b>console.firebase.google.com</b> → buat project gratis → aktifkan <b>Firestore Database</b>.<br>
+      2. Masuk <b>Project Settings → General → Your apps (Web)</b> → salin isi <code>firebaseConfig</code> ke kolom di atas.<br>
+      3. Pastikan Firestore Rules mengizinkan baca/tulis pada koleksi <code>task_manager_workspaces</code>.<br>
+      4. Agar perangkat lain tidak perlu input ulang, Anda juga bisa menempel config ke variabel <code>DEFAULT_FIREBASE_CONFIG</code> di dalam <code>index.html</code> lalu push ke GitHub.
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line);">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="ghost small" type="button" onclick="cloudPullManual()">Tarik dari Cloud</button>
+        <button class="ghost small" type="button" onclick="cloudPushManual()">Push Lokal ke Cloud</button>
+        <button class="danger small" type="button" onclick="disconnectCloud()">Putuskan</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="ghost" type="button" onclick="tutupModalCloud()">Batal</button>
+        <button class="primary" type="button" onclick="simpanDanHubungkanCloud()">Simpan &amp; Hubungkan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ============================================================
    DATA AWAL — hanya dipakai saat pertama kali buka
@@ -15572,20 +15620,34 @@ let searchUtama = '';
 let searchCatatan = '';
 let searchSelesai = '';   // <-- TAMBAHKAN INI
 
-// ====== AUTO-SAVE ======
+// ====== AUTO-SAVE (LOCAL + OPTIONAL FILE + FIREBASE CLOUD) ======
 let saveTimer = null;
 let fileSaveTimer = null;
-function autoSave() {
+function autoSave(options) {
+  const opts = options || {};
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     const flash = document.getElementById('saved-flash');
-    flash.textContent = savedFileHandle ? 'Menyimpan ke browser & file HTML...' : 'Tersimpan otomatis di browser';
-    flash.classList.add('show');
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => flash.classList.remove('show'), 1200);
-    if (savedFileHandle) {
+    if (flash) {
+      if (opts.fromRemote) {
+        flash.textContent = 'Data diperbarui real-time dari Cloud';
+      } else if (cloudReady && allowCloudPush) {
+        flash.textContent = 'Menyimpan ke browser & Cloud...';
+      } else if (savedFileHandle) {
+        flash.textContent = 'Menyimpan ke browser & file HTML...';
+      } else {
+        flash.textContent = 'Tersimpan otomatis di browser';
+      }
+      flash.classList.add('show');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => flash.classList.remove('show'), 1400);
+    }
+    if (savedFileHandle && !opts.fromRemote) {
       clearTimeout(fileSaveTimer);
       fileSaveTimer = setTimeout(() => writeToFileHandle(true), 800);
+    }
+    if (!opts.skipCloud && !opts.fromRemote && !isApplyingRemote) {
+      scheduleCloudPush();
     }
   } catch (e) {
     alert('Gagal auto-save: ' + e.message + '\nMungkin storage browser penuh.');
@@ -17454,7 +17516,7 @@ function updateTabBadges() {
 // ============================================================
 // RENDER ALL + AUTO-SAVE
 // ============================================================
-function renderAll() {
+function renderAll(options) {
   refreshFilterDropdowns();
   renderWorkloadBar();
   renderProyek();
@@ -17465,7 +17527,7 @@ function renderAll() {
   renderLaporan();
   renderSelesai();
   updateTabBadges();
-  autoSave();
+  autoSave(options);
 }
 
 // ============================================================
@@ -17669,7 +17731,7 @@ let isWritingFile = false;
 function updateSaveProgressUI() {
   const btn = document.getElementById('btn-save-progress');
   if (!btn) return;
-  btn.textContent = savedFileHandle ? 'Auto-Save File: AKTIF' : 'Save Progress (Auto-File: OFF)';
+  btn.textContent = savedFileHandle ? 'Auto-Save File Lokal: AKTIF' : 'Auto-Save File Lokal: OFF';
 }
 
 function buildHtmlSnapshot() {
@@ -18375,11 +18437,353 @@ function onDropCatatan(e, targetCatatanId) {
   renderAll();
 }
 
+// ============================================================
+// CLOUD SYNC REAL-TIME — FIREBASE FIRESTORE
+// ============================================================
+// Isi DEFAULT_FIREBASE_CONFIG di bawah ini jika ingin semua perangkat
+// langsung terhubung otomatis tanpa perlu paste config lewat modal.
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCxYgGPfRbnm_-BkR34-t7kXTTbRtydR_Q",
+  authDomain: "taks-manager-rohman.firebaseapp.com",
+  projectId: "taks-manager-rohman",
+  storageBucket: "taks-manager-rohman.firebasestorage.app",
+  messagingSenderId: "407020158529",
+  appId: "1:407020158529:web:ab989e78aeac7bbbfdd0c0",
+  measurementId: "G-7J2Y0GBYPJ"
+};
+const DEFAULT_WORKSPACE_ID = 'rohman-spv';
+const CLOUD_CONFIG_KEY = 'task_manager_firebase_config_v1';
+const CLOUD_WORKSPACE_KEY = 'task_manager_cloud_workspace_v1';
+const CLOUD_COLLECTION = 'task_manager_workspaces';
+const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+
+let cloudDb = null;
+let cloudUnsub = null;
+let cloudReady = false;
+let allowCloudPush = false;
+let isApplyingRemote = false;
+let cloudPushTimer = null;
+let cloudStatusState = 'off';
+let cloudLastError = '';
+let cloudLastSyncAt = null;
+let firebaseSdkPromise = null;
+
+function getSavedCloudConfig() {
+  if (DEFAULT_FIREBASE_CONFIG && DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
+    return DEFAULT_FIREBASE_CONFIG;
+  }
+  try {
+    const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
+    if (!raw) return null;
+    const cfg = JSON.parse(raw);
+    return (cfg && cfg.apiKey && cfg.projectId) ? cfg : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getWorkspaceId() {
+  try {
+    const v = (localStorage.getItem(CLOUD_WORKSPACE_KEY) || '').trim();
+    return v || DEFAULT_WORKSPACE_ID;
+  } catch (e) {
+    return DEFAULT_WORKSPACE_ID;
+  }
+}
+
+function sanitizeWorkspaceId(raw) {
+  return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 64) || DEFAULT_WORKSPACE_ID;
+}
+
+function parseFirebaseConfig(raw) {
+  let s = String(raw || '').trim();
+  if (!s) throw new Error('Config Firebase kosong.');
+  const firstBrace = s.indexOf('{');
+  const lastBrace = s.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    throw new Error('Format harus berupa objek JSON / firebaseConfig ({ ... }).');
+  }
+  s = s.slice(firstBrace, lastBrace + 1);
+  try {
+    return JSON.parse(s);
+  } catch (_) {
+    // Izinkan JS object literal langsung dari Firebase Console (tanpa eval)
+    let normalized = s
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+      .replace(/'([^']*)'/g, '"$1"')
+      .replace(/,\s*}/g, '}');
+    return JSON.parse(normalized);
+  }
+}
+
+function updateCloudUI(state, detail) {
+  cloudStatusState = state;
+  if (detail) cloudLastError = detail;
+  else if (state !== 'error') cloudLastError = '';
+
+  const btn = document.getElementById('btn-cloud-sync');
+  if (btn) {
+    btn.classList.remove('success', 'danger', 'ghost');
+    if (state === 'synced') {
+      btn.textContent = 'Cloud: Tersinkron';
+      btn.classList.add('success');
+      btn.title = 'Terhubung real-time ke Firebase Firestore';
+    } else if (state === 'saving') {
+      btn.textContent = 'Cloud: Menyimpan...';
+      btn.classList.add('ghost');
+    } else if (state === 'connecting') {
+      btn.textContent = 'Cloud: Menghubungkan...';
+      btn.classList.add('ghost');
+    } else if (state === 'error') {
+      btn.textContent = 'Cloud: Error / Offline';
+      btn.classList.add('danger');
+      btn.title = cloudLastError || 'Gagal terhubung ke Firebase';
+    } else {
+      btn.textContent = 'Cloud Sync: OFF';
+      btn.classList.add('ghost');
+      btn.title = 'Klik untuk menghubungkan sinkronisasi real-time Firebase Firestore';
+    }
+  }
+
+  const banner = document.getElementById('cloud-status-banner');
+  if (banner) {
+    const ws = getWorkspaceId();
+    const jam = cloudLastSyncAt ? new Date(cloudLastSyncAt).toLocaleTimeString('id-ID') : '-';
+    if (state === 'synced') {
+      banner.innerHTML = `<b style="color:var(--green);">Terhubung real-time</b> — Workspace: <code>${esc(ws)}</code> | Sinkron terakhir: ${esc(jam)}`;
+    } else if (state === 'saving') {
+      banner.innerHTML = `<b style="color:var(--accent);">Menyimpan perubahan ke Cloud...</b> — Workspace: <code>${esc(ws)}</code>`;
+    } else if (state === 'connecting') {
+      banner.innerHTML = `<b style="color:var(--amber);">Menghubungkan ke Firebase Firestore...</b>`;
+    } else if (state === 'error') {
+      banner.innerHTML = `<b style="color:var(--red);">Gagal / Offline:</b> ${esc(cloudLastError || 'Periksa config, koneksi internet, atau Firestore Rules.')}`;
+    } else {
+      banner.textContent = 'Status: Belum terhubung ke Firebase. Data saat ini tersimpan di browser lokal (localStorage).';
+    }
+  }
+}
+
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      if (existing.dataset.loaded === '1') return resolve();
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Gagal memuat ' + src)), { once: true });
+      return;
+    }
+    const sc = document.createElement('script');
+    sc.src = src;
+    sc.async = true;
+    sc.onload = () => { sc.dataset.loaded = '1'; resolve(); };
+    sc.onerror = () => reject(new Error('Gagal memuat SDK Firebase dari CDN.'));
+    document.head.appendChild(sc);
+  });
+}
+
+function ensureFirebaseSdk() {
+  if (window.firebase && window.firebase.firestore) return Promise.resolve();
+  if (!firebaseSdkPromise) {
+    firebaseSdkPromise = loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js')
+      .then(() => loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js'));
+  }
+  return firebaseSdkPromise;
+}
+
+function getWorkspaceDocRef() {
+  if (!cloudDb) return null;
+  return cloudDb.collection(CLOUD_COLLECTION).doc(getWorkspaceId());
+}
+
+async function initCloudSync() {
+  const cfg = getSavedCloudConfig();
+  if (!cfg) {
+    updateCloudUI('off');
+    return;
+  }
+  updateCloudUI('connecting');
+  try {
+    await ensureFirebaseSdk();
+    let app;
+    if (window.firebase.apps && window.firebase.apps.length) {
+      app = window.firebase.apps[0];
+    } else {
+      app = window.firebase.initializeApp(cfg);
+    }
+    cloudDb = app.firestore();
+    if (cloudUnsub) { cloudUnsub(); cloudUnsub = null; }
+
+    const docRef = getWorkspaceDocRef();
+    cloudReady = true;
+    allowCloudPush = false;
+
+    cloudUnsub = docRef.onSnapshot(async (snap) => {
+      if (!snap.exists) {
+        // Dokumen cloud belum ada: izinkan push dan unggah state saat ini sebagai data awal
+        allowCloudPush = true;
+        cloudLastSyncAt = Date.now();
+        updateCloudUI('synced');
+        await pushDbToCloud(true);
+        return;
+      }
+
+      const payload = snap.data() || {};
+      allowCloudPush = true;
+
+      if (payload.updatedBy === CLIENT_ID) {
+        cloudLastSyncAt = payload.updatedAt || Date.now();
+        updateCloudUI('synced');
+        return;
+      }
+
+      if (typeof payload.dataJson === 'string') {
+        try {
+          const remoteObj = JSON.parse(payload.dataJson);
+          if (remoteObj && remoteObj.proyek && remoteObj.catatan && remoteObj.todo && remoteObj.selesai) {
+            isApplyingRemote = true;
+            db = remoteObj;
+            if (typeof normalize === 'function') normalize();
+            renderAll({ skipCloud: true, fromRemote: true });
+            isApplyingRemote = false;
+            cloudLastSyncAt = payload.updatedAt || Date.now();
+            updateCloudUI('synced');
+          }
+        } catch (err) {
+          isApplyingRemote = false;
+          updateCloudUI('error', 'Format data di Cloud tidak valid: ' + err.message);
+        }
+      } else {
+        cloudLastSyncAt = payload.updatedAt || Date.now();
+        updateCloudUI('synced');
+      }
+    }, (err) => {
+      updateCloudUI('error', err && err.message ? err.message : 'Koneksi Firestore terputus.');
+    });
+  } catch (err) {
+    cloudReady = false;
+    allowCloudPush = false;
+    updateCloudUI('error', err && err.message ? err.message : 'Gagal inisialisasi Firebase.');
+  }
+}
+
+function scheduleCloudPush() {
+  if (!cloudReady || !allowCloudPush || !cloudDb) return;
+  clearTimeout(cloudPushTimer);
+  updateCloudUI('saving');
+  cloudPushTimer = setTimeout(() => {
+    pushDbToCloud(false);
+  }, 700);
+}
+
+async function pushDbToCloud(silentIfError) {
+  const docRef = getWorkspaceDocRef();
+  if (!docRef) return false;
+  try {
+    updateCloudUI('saving');
+    const now = Date.now();
+    await docRef.set({
+      dataJson: JSON.stringify(db),
+      updatedAt: now,
+      updatedBy: CLIENT_ID
+    }, { merge: true });
+    cloudLastSyncAt = now;
+    updateCloudUI('synced');
+    return true;
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Gagal menulis ke Firestore.';
+    updateCloudUI('error', msg);
+    if (!silentIfError) alert('Gagal sync ke Cloud: ' + msg);
+    return false;
+  }
+}
+
+function bukaModalCloud() {
+  const cfgInput = document.getElementById('cloud-config-input');
+  const wsInput = document.getElementById('cloud-workspace-id');
+  const savedCfg = getSavedCloudConfig();
+  if (cfgInput) cfgInput.value = savedCfg ? JSON.stringify(savedCfg, null, 2) : '';
+  if (wsInput) wsInput.value = getWorkspaceId();
+  updateCloudUI(cloudStatusState, cloudLastError);
+  document.getElementById('modal-cloud').classList.remove('hidden');
+}
+
+function tutupModalCloud() {
+  document.getElementById('modal-cloud').classList.add('hidden');
+}
+
+async function simpanDanHubungkanCloud() {
+  const rawCfg = document.getElementById('cloud-config-input')?.value || '';
+  const rawWs = document.getElementById('cloud-workspace-id')?.value || '';
+  try {
+    const cfg = parseFirebaseConfig(rawCfg);
+    if (!cfg.apiKey || !cfg.projectId) {
+      throw new Error('Field apiKey dan projectId wajib ada di firebaseConfig.');
+    }
+    const ws = sanitizeWorkspaceId(rawWs);
+    localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg));
+    localStorage.setItem(CLOUD_WORKSPACE_KEY, ws);
+    await initCloudSync();
+    alert('Konfigurasi Firebase disimpan. Cek indikator status Cloud di pojok kanan atas.');
+  } catch (err) {
+    alert('Config tidak valid: ' + err.message);
+  }
+}
+
+async function cloudPullManual() {
+  const docRef = getWorkspaceDocRef();
+  if (!docRef) return alert('Hubungkan Firebase terlebih dahulu.');
+  try {
+    const snap = await docRef.get();
+    if (!snap.exists) return alert('Data di Cloud belum ada untuk workspace ini.');
+    const payload = snap.data() || {};
+    if (typeof payload.dataJson !== 'string') return alert('Data di Cloud kosong / format berbeda.');
+    const remoteObj = JSON.parse(payload.dataJson);
+    if (!remoteObj.proyek || !remoteObj.catatan || !remoteObj.todo || !remoteObj.selesai) {
+      return alert('Struktur data di Cloud tidak valid.');
+    }
+    if (!confirm('Ganti data lokal saat ini dengan data terbaru dari Cloud?')) return;
+    isApplyingRemote = true;
+    db = remoteObj;
+    if (typeof normalize === 'function') normalize();
+    renderAll({ skipCloud: true, fromRemote: true });
+    isApplyingRemote = false;
+    cloudLastSyncAt = payload.updatedAt || Date.now();
+    updateCloudUI('synced');
+    alert('Data berhasil ditarik dari Cloud.');
+  } catch (err) {
+    isApplyingRemote = false;
+    updateCloudUI('error', err.message);
+    alert('Gagal menarik dari Cloud: ' + err.message);
+  }
+}
+
+async function cloudPushManual() {
+  if (!cloudDb) return alert('Hubungkan Firebase terlebih dahulu.');
+  if (!confirm('Timpa data di Cloud dengan data lokal saat ini?')) return;
+  const ok = await pushDbToCloud(false);
+  if (ok) alert('Data lokal berhasil dikirim ke Cloud.');
+}
+
+function disconnectCloud() {
+  if (!confirm('Putuskan koneksi Cloud Sync dari browser ini?\n(Data lokal di browser tetap aman.)')) return;
+  if (cloudUnsub) { cloudUnsub(); cloudUnsub = null; }
+  clearTimeout(cloudPushTimer);
+  cloudReady = false;
+  allowCloudPush = false;
+  cloudDb = null;
+  try { localStorage.removeItem(CLOUD_CONFIG_KEY); } catch (e) {}
+  updateCloudUI('off');
+}
+
 // Init
 updateLockUI();
-renderAll();
+updateSaveProgressUI();
+renderAll({ skipCloud: true });
 aktifkanTab(loadTabAktif());   // <-- restore tab terakhir
 cekPengingatRefresh(false);
+initCloudSync();
 </script>
 
 
