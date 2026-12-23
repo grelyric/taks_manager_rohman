@@ -1405,73 +1405,78 @@
 
   @media (max-width: 768px) {
     html, body { overflow-x: hidden; }
-    body { padding: 14px 12px 76px; }
+    body { padding: 14px 12px 78px; }
 
+    /* Header: simetris & rata penuh */
     .app-header {
       flex-direction: column;
       align-items: stretch;
       gap: 10px;
       padding-bottom: 12px;
+      text-align: left;
     }
     .header-actions {
       width: 100%;
-      justify-content: flex-start;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
+      align-items: stretch;
+    }
+    .header-actions .menu-wrap {
+      width: 100%;
+      display: flex;
     }
     .header-actions > button,
     .header-actions .menu-wrap > button {
-      min-height: 36px;
-      font-size: 12.5px;
-      padding: 6px 10px;
+      width: 100%;
+      min-height: 38px;
+      font-size: 12px;
+      padding: 6px 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .menu-dropdown {
       right: 0;
+      left: auto;
+      min-width: 220px;
       max-width: calc(100vw - 24px);
     }
     .menu-item {
-      min-height: 38px;
+      min-height: 40px;
       display: flex;
       align-items: center;
-    }
-
-    .tabs, .subtabs {
-      -webkit-overflow-scrolling: touch;
-      gap: 4px;
-    }
-    .tab {
-      padding: 10px 12px;
-      min-height: 40px;
-    }
-
-    .toolbar, .add-task-row {
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .toolbar input, .add-task-row input {
-      min-width: 0 !important;
-      flex: 1 1 200px;
-      min-height: 38px;
-      font-size: 16px;
-    }
-    .toolbar button, .add-task-row button {
-      min-height: 38px;
-    }
-
-    .filter-bar {
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .filter-bar select,
-    .filter-bar input[type="date"],
-    .filter-bar button {
-      min-height: 36px;
       font-size: 13px;
     }
-    .search-wrap input {
-      font-size: 16px;
+
+    /* Tabs & Subtabs */
+    .tabs {
+      -webkit-overflow-scrolling: touch;
+      gap: 2px;
+    }
+    .tab {
+      padding: 10px 11px;
+      min-height: 42px;
+      font-size: 13px;
+    }
+    .subtabs {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .subtab {
+      width: 100%;
       min-height: 38px;
+      justify-content: center;
+      text-align: center;
     }
 
+    /* Workload pills */
     .workload-bar {
       flex-wrap: nowrap;
       overflow-x: auto;
@@ -1483,65 +1488,277 @@
     .workload-pill {
       flex-shrink: 0;
       min-height: 34px;
+      font-size: 12px;
     }
 
-    .group-head {
-      flex-wrap: wrap;
+    /* Toolbar & Add-Task Row: simetris penuh */
+    #panel-utama .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
-    .group-head .title {
-      min-width: 0;
-      word-break: break-word;
+    #panel-utama .toolbar input {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-width: 0 !important;
+      min-height: 40px;
+      font-size: 16px;
+    }
+    #panel-utama .toolbar button:nth-of-type(1) {
+      grid-column: 1 / -1;
+    }
+    #panel-utama .toolbar button {
+      width: 100%;
+      min-height: 38px;
+      justify-content: center;
+      text-align: center;
     }
 
-    .task .actions {
-      gap: 6px;
+    #panel-todo .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
-    .task .actions .small,
+    #panel-todo .toolbar select {
+      grid-column: 1 / -1;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 40px;
+      font-size: 14px;
+    }
+    #panel-todo .toolbar button {
+      width: 100%;
+      min-height: 38px;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .add-task-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .add-task-row input {
+      width: 100%;
+      min-width: 0 !important;
+      min-height: 38px;
+      font-size: 16px;
+    }
+    .add-task-row button {
+      min-height: 38px;
+      padding: 0 14px;
+    }
+
+    /* Filter Bars: Grid simetris per panel */
+    .filter-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      align-items: stretch;
+    }
+    .filter-bar select,
+    .filter-bar input[type="date"],
+    .filter-bar button {
+      width: 100%;
+      min-width: 0;
+      min-height: 38px;
+      font-size: 12.5px;
+      margin: 0;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* Filter Tab Utama: 4 select (2x2) + 3 tombol (3 sejajar) */
+    #utama-filter-bar select {
+      grid-column: span 3;
+    }
+    #utama-filter-bar button {
+      grid-column: span 2;
+      padding: 6px 6px;
+      font-size: 12px;
+    }
+
+    /* Filter Tab Catatan: 2 date (50/50) + 1 tombol reset (full) */
+    #panel-catatan .filter-bar input[type="date"] {
+      grid-column: span 3;
+    }
+    #panel-catatan .filter-bar button {
+      grid-column: 1 / -1;
+    }
+    #panel-catatan > div:nth-child(4) {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    #panel-catatan > div:nth-child(4) button {
+      width: 100%;
+      min-height: 38px;
+      font-size: 12.5px;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* Filter Tab Timeline: 2 select (50/50) + 1 select (full) + 3 nav (3 sejajar) + 1 WA (full) */
+    #panel-timeline .filter-bar select:nth-of-type(1),
+    #panel-timeline .filter-bar select:nth-of-type(2) {
+      grid-column: span 3;
+    }
+    #panel-timeline .filter-bar select:nth-of-type(3) {
+      grid-column: 1 / -1;
+    }
+    #panel-timeline .filter-bar button:nth-of-type(1),
+    #panel-timeline .filter-bar button:nth-of-type(2),
+    #panel-timeline .filter-bar button:nth-of-type(3) {
+      grid-column: span 2;
+      padding: 6px 4px;
+      font-size: 11.5px;
+    }
+    #panel-timeline .filter-bar button:nth-of-type(4) {
+      grid-column: 1 / -1;
+    }
+
+    /* Filter Tab Laporan: Periode (full), 2 date (50/50), 2 select (50/50), 2 tombol (50/50) */
+    #panel-laporan .filter-bar select:nth-of-type(1) {
+      grid-column: 1 / -1;
+    }
+    #panel-laporan .filter-bar input[type="date"],
+    #panel-laporan .filter-bar select:nth-of-type(2),
+    #panel-laporan .filter-bar select:nth-of-type(3),
+    #panel-laporan .filter-bar button {
+      grid-column: span 3;
+    }
+
+    /* Filter Tab Selesai: 2 select (50/50), 2 date (50/50), 3 tombol (3 sejajar) */
+    #panel-selesai .filter-bar select,
+    #panel-selesai .filter-bar input[type="date"] {
+      grid-column: span 3;
+    }
+    #panel-selesai .filter-bar button {
+      grid-column: span 2;
+      padding: 6px 4px;
+      font-size: 11.5px;
+    }
+
+    .search-wrap input {
+      font-size: 16px;
+      min-height: 40px;
+    }
+
+    /* Group / Proyek header: judul + tombol aksi rapi simetris */
+    .group-head {
+      padding: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .group-head .title {
+      flex: 1 1 150px;
+      min-width: 0;
+      word-break: break-word;
+      font-size: 14px;
+    }
+    .group-head > button.small:not(.collapse-btn) {
+      flex: 1 1 calc(50% - 4px);
+      min-height: 34px;
+      justify-content: center;
+      text-align: center;
+    }
+    .group-body {
+      padding: 4px 12px 12px;
+    }
+
+    /* Task Card: area actions penuh selebar kartu, tidak ada ruang kosong di kiri */
+    .task {
+      grid-template-columns: auto 1fr;
+      grid-template-areas:
+        "num text"
+        "actions actions";
+      gap: 8px 10px;
+      padding: 12px 0;
+    }
+    .task.draggable-task {
+      grid-template-columns: 22px auto 1fr;
+      grid-template-areas:
+        "drag num text"
+        "actions actions actions";
+      gap: 8px 8px;
+    }
+    .task .num {
+      padding-top: 2px;
+      font-size: 12px;
+    }
+    .task .actions {
+      grid-area: actions;
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 6px;
+      margin-top: 2px;
+      min-width: 0;
+    }
     .task .actions select.status-select,
     .task .actions select.prio-select,
     .task .actions select.pic-select {
-      min-height: 34px;
+      flex: 1 1 100%;
+      width: 100%;
+      min-height: 36px;
+      font-size: 13px;
+    }
+    .task .actions .small {
+      flex: 1 1 0;
+      min-width: 68px;
+      min-height: 36px;
       font-size: 12.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
     }
     .date-row {
       flex-wrap: wrap;
       gap: 8px;
     }
+    .date-field {
+      flex: 1 1 calc(50% - 4px);
+    }
     .date-field input[type="date"] {
+      width: 100%;
       min-height: 34px;
       font-size: 13px;
     }
 
-    .timeline-wrap {
+    /* Timeline & Laporan */
+    .timeline-wrap, .report-table-wrap {
       -webkit-overflow-scrolling: touch;
     }
     .timeline-table .tl-task-col {
-      min-width: 150px;
-      max-width: 180px;
+      min-width: 145px;
+      max-width: 170px;
       padding: 6px 8px;
       font-size: 11.5px;
     }
-
     .kpi-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
     .kpi-card {
-      padding: 10px 12px;
+      padding: 12px;
+      text-align: center;
     }
     .kpi-card .kpi-val {
       font-size: 20px;
-    }
-
-    .report-table-wrap {
-      -webkit-overflow-scrolling: touch;
     }
     .report-table th, .report-table td {
       padding: 7px 8px;
       font-size: 12px;
     }
 
+    /* Modals */
     .modal-backdrop {
       padding: 10px;
       align-items: flex-end;
@@ -1555,21 +1772,25 @@
     .form-field select,
     .form-field textarea {
       font-size: 16px;
-      min-height: 38px;
+      min-height: 40px;
     }
     .team-row {
-      grid-template-columns: 32px 1fr auto;
+      grid-template-columns: 34px 1fr auto;
+      gap: 8px;
     }
     .team-row input:nth-child(3) {
       grid-column: 2 / 4;
     }
 
     .footer-actions {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
     .footer-actions button {
+      width: 100%;
       min-height: 38px;
+      justify-content: center;
     }
 
     .saved-flash {
@@ -1580,20 +1801,11 @@
     }
   }
 
-  @media (max-width: 480px) {
-    .header-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr auto;
-    }
-    .toolbar button, .add-task-row button {
-      width: 100%;
-    }
-    .filter-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-    }
-    .filter-bar button {
-      grid-column: 1 / -1;
+  @media (max-width: 380px) {
+    .header-actions > button,
+    .header-actions .menu-wrap > button {
+      font-size: 11px;
+      padding: 6px 4px;
     }
     .kpi-grid {
       grid-template-columns: 1fr;
