@@ -1398,6 +1398,208 @@
   .kpi-val.is-red { color: var(--red); }
   .kpi-val.is-amber { color: var(--amber); }
 
+  /* === MOBILE RESPONSIVE ENHANCEMENTS === */
+  button, .tab, .subtab, select, input, textarea {
+    touch-action: manipulation;
+  }
+
+  @media (max-width: 768px) {
+    html, body { overflow-x: hidden; }
+    body { padding: 14px 12px 76px; }
+
+    .app-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding-bottom: 12px;
+    }
+    .header-actions {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 6px;
+    }
+    .header-actions > button,
+    .header-actions .menu-wrap > button {
+      min-height: 36px;
+      font-size: 12.5px;
+      padding: 6px 10px;
+    }
+    .menu-dropdown {
+      right: 0;
+      max-width: calc(100vw - 24px);
+    }
+    .menu-item {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+    }
+
+    .tabs, .subtabs {
+      -webkit-overflow-scrolling: touch;
+      gap: 4px;
+    }
+    .tab {
+      padding: 10px 12px;
+      min-height: 40px;
+    }
+
+    .toolbar, .add-task-row {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .toolbar input, .add-task-row input {
+      min-width: 0 !important;
+      flex: 1 1 200px;
+      min-height: 38px;
+      font-size: 16px;
+    }
+    .toolbar button, .add-task-row button {
+      min-height: 38px;
+    }
+
+    .filter-bar {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .filter-bar select,
+    .filter-bar input[type="date"],
+    .filter-bar button {
+      min-height: 36px;
+      font-size: 13px;
+    }
+    .search-wrap input {
+      font-size: 16px;
+      min-height: 38px;
+    }
+
+    .workload-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .workload-bar::-webkit-scrollbar { display: none; }
+    .workload-pill {
+      flex-shrink: 0;
+      min-height: 34px;
+    }
+
+    .group-head {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .group-head .title {
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .task .actions {
+      gap: 6px;
+    }
+    .task .actions .small,
+    .task .actions select.status-select,
+    .task .actions select.prio-select,
+    .task .actions select.pic-select {
+      min-height: 34px;
+      font-size: 12.5px;
+    }
+    .date-row {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .date-field input[type="date"] {
+      min-height: 34px;
+      font-size: 13px;
+    }
+
+    .timeline-wrap {
+      -webkit-overflow-scrolling: touch;
+    }
+    .timeline-table .tl-task-col {
+      min-width: 150px;
+      max-width: 180px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+    }
+
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .kpi-card {
+      padding: 10px 12px;
+    }
+    .kpi-card .kpi-val {
+      font-size: 20px;
+    }
+
+    .report-table-wrap {
+      -webkit-overflow-scrolling: touch;
+    }
+    .report-table th, .report-table td {
+      padding: 7px 8px;
+      font-size: 12px;
+    }
+
+    .modal-backdrop {
+      padding: 10px;
+      align-items: flex-end;
+    }
+    .modal-box {
+      padding: 16px 14px;
+      max-height: 90vh;
+      border-radius: 12px;
+    }
+    .form-field input,
+    .form-field select,
+    .form-field textarea {
+      font-size: 16px;
+      min-height: 38px;
+    }
+    .team-row {
+      grid-template-columns: 32px 1fr auto;
+    }
+    .team-row input:nth-child(3) {
+      grid-column: 2 / 4;
+    }
+
+    .footer-actions {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .footer-actions button {
+      min-height: 38px;
+    }
+
+    .saved-flash {
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      text-align: center;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .header-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+    }
+    .toolbar button, .add-task-row button {
+      width: 100%;
+    }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .filter-bar button {
+      grid-column: 1 / -1;
+    }
+    .kpi-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media print {
     @page { size: A4; margin: 12mm 14mm; }
     html, body { background: #fff !important; color: #111827 !important; padding: 0 !important; margin: 0 !important; font-size: 11px !important; }
