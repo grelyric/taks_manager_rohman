@@ -1661,7 +1661,8 @@
       font-size: 14px;
     }
     .group-head > button.small:not(.collapse-btn) {
-      flex: 1 1 calc(50% - 4px);
+      flex: 1 1 0;
+      min-width: 85px;
       min-height: 34px;
       justify-content: center;
       text-align: center;
@@ -15785,6 +15786,10 @@
         <label>Status</label>
         <select id="atur-status"><option value="todo">To-Do</option><option value="progress">Dikerjakan</option><option value="lokal">Selesai di Lokal</option><option value="staging">Selesai di Staging</option><option value="review">Review SPV</option><option value="blocked">Blocked / Kendala</option><option value="main" selected="">Selesai di Main</option></select>
       </div>
+      <div class="form-field" id="atur-proyek-wrap" style="display:none;">
+        <label>Proyek</label>
+        <select id="atur-proyek"></select>
+      </div>
       <div class="form-field" id="atur-kategori-wrap" style="display:none;">
         <label>Kategori Catatan</label>
         <select id="atur-kategori">
@@ -15813,6 +15818,20 @@
         <label>Deadline</label>
         <input type="date" id="atur-deadline">
       </div>
+      <div class="form-field">
+        <label>Target Lama Selesai</label>
+        <div style="display:flex;gap:6px;">
+          <input type="number" id="atur-target-durasi" min="1" placeholder="Misal: 30" style="flex:1;min-width:0;">
+          <select id="atur-target-satuan" style="width:95px;">
+            <option value="menit">Menit</option>
+            <option value="jam">Jam</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Target Jam Selesai (Kapan)</label>
+        <input type="time" id="atur-target-jam">
+      </div>
     </div>
     <div class="form-field">
       <label>Detail Tugas</label>
@@ -15831,6 +15850,47 @@
         <button class="ghost" onclick="tutupModalAtur()">Batal</button>
         <button class="primary" onclick="simpanModalAtur()">Simpan</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PINDAH TUGAS / GABUNG PROYEK -->
+<div class="modal-backdrop hidden" id="modal-pindah-gabung" onclick="if(event.target===this) tutupModalPindahGabung()">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-head">
+      <h2 id="pg-modal-title">Pindah / Gabung</h2>
+      <button class="ghost small" onclick="tutupModalPindahGabung()">Tutup</button>
+    </div>
+    <div id="pg-modal-desc" style="font-size:13px;color:var(--t2);margin-bottom:12px;line-height:1.5;"></div>
+    <div class="form-field">
+      <label id="pg-target-label">Pilih Proyek Tujuan</label>
+      <select id="pg-target-proyek"></select>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+      <button class="ghost" type="button" onclick="tutupModalPindahGabung()">Batal</button>
+      <button class="primary" type="button" id="pg-confirm-btn" onclick="konfirmasiPindahGabung()">Pindahkan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BUKA KUNCI DATA -->
+<div class="modal-backdrop hidden" id="modal-unlock" onclick="if(event.target===this) tutupModalUnlock()">
+  <div class="modal-box" style="max-width:400px;">
+    <div class="modal-head">
+      <h2>Buka Kunci Data</h2>
+      <button class="ghost small" onclick="tutupModalUnlock()">Tutup</button>
+    </div>
+    <div style="font-size:13px;color:var(--t2);margin-bottom:12px;line-height:1.5;">
+      Masukkan password untuk membuka kunci data agar fitur hapus dan reset dapat digunakan kembali.
+    </div>
+    <div class="form-field">
+      <label>Password</label>
+      <input type="password" id="unlock-password-input" placeholder="Masukkan password..." onkeydown="if(event.key==='Enter') konfirmasiUnlock()">
+    </div>
+    <div id="unlock-error-msg" class="hidden" style="font-size:12px;color:var(--red);margin-top:4px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+      <button class="ghost" type="button" onclick="tutupModalUnlock()">Batal</button>
+      <button class="primary" type="button" onclick="konfirmasiUnlock()">Buka Kunci</button>
     </div>
   </div>
 </div>
@@ -16169,6 +16229,10 @@ function normalize() {
       if (typeof t.pic !== 'string') t.pic = '';
       if (typeof t.mulai !== 'string') t.mulai = '';
       if (typeof t.deadline !== 'string') t.deadline = '';
+      if (t.targetDurasi === undefined || t.targetDurasi === null) t.targetDurasi = '';
+      else t.targetDurasi = String(t.targetDurasi);
+      if (t.targetSatuan !== 'jam') t.targetSatuan = 'menit';
+      if (typeof t.targetJam !== 'string') t.targetJam = '';
       if (typeof t.catatan !== 'string') t.catatan = '';
       if (typeof t.detail !== 'string') t.detail = '';
     });
@@ -16181,6 +16245,10 @@ function normalize() {
     if (typeof c.pic !== 'string') c.pic = '';
     if (typeof c.mulai !== 'string') c.mulai = '';
     if (typeof c.deadline !== 'string') c.deadline = '';
+    if (c.targetDurasi === undefined || c.targetDurasi === null) c.targetDurasi = '';
+    else c.targetDurasi = String(c.targetDurasi);
+    if (c.targetSatuan !== 'jam') c.targetSatuan = 'menit';
+    if (typeof c.targetJam !== 'string') c.targetJam = '';
     if (typeof c.catatan !== 'string') c.catatan = '';
     if (typeof c.detail !== 'string') c.detail = '';
     if (c.kategori !== 'spv') c.kategori = 'umum';
@@ -16253,6 +16321,28 @@ function setTaskDeadline(refId, val) {
   const found = findTask(refId);
   if (!found) return;
   found.task.deadline = val || '';
+  renderAll();
+}
+
+function setTaskTargetDurasi(refId, val) {
+  const found = findTask(refId);
+  if (!found) return;
+  const n = parseInt(val, 10);
+  found.task.targetDurasi = (!isNaN(n) && n > 0) ? String(n) : '';
+  renderAll();
+}
+
+function setTaskTargetSatuan(refId, val) {
+  const found = findTask(refId);
+  if (!found) return;
+  found.task.targetSatuan = val === 'jam' ? 'jam' : 'menit';
+  renderAll();
+}
+
+function setTaskTargetJam(refId, val) {
+  const found = findTask(refId);
+  if (!found) return;
+  found.task.targetJam = val || '';
   renderAll();
 }
 
@@ -16369,8 +16459,21 @@ function diffDays(fromIso, toIso) {
   return Math.round((b - a) / 86400000);
 }
 
+function formatTargetText(t) {
+  const parts = [];
+  if (t && t.targetDurasi) {
+    parts.push(`${t.targetDurasi} ${t.targetSatuan === 'jam' ? 'jam' : 'menit'}`);
+  }
+  if (t && t.targetJam) {
+    parts.push(`Pukul ${t.targetJam}`);
+  }
+  return parts.join(' • ');
+}
+
 function renderDeadlineBadge(t) {
-  if (!t.mulai && !t.deadline) return '';
+  const targetText = formatTargetText(t);
+  const targetBadge = targetText ? `<span class="badge blue">Target: ${esc(targetText)}</span>` : '';
+  if (!t.mulai && !t.deadline) return targetBadge;
   let rangeText = '';
   if (t.mulai && t.deadline) rangeText = `${formatTglPendek(t.mulai)} → ${formatTglPendek(t.deadline)}`;
   else if (t.mulai) rangeText = `Mulai ${formatTglPendek(t.mulai)}`;
@@ -16387,7 +16490,7 @@ function renderDeadlineBadge(t) {
       alertBadge = `<span class="badge yellow">Besok</span>`;
     }
   }
-  return `<span class="badge gray">${rangeText}</span>${alertBadge}`;
+  return `<span class="badge gray">${rangeText}</span>${targetBadge}${alertBadge}`;
 }
 
 function getTaskDisplay(refId) {
@@ -16402,6 +16505,9 @@ function getTaskDisplay(refId) {
     pic: t.pic || '',
     mulai: t.mulai || '',
     deadline: t.deadline || '',
+    targetDurasi: t.targetDurasi || '',
+    targetSatuan: t.targetSatuan === 'jam' ? 'jam' : 'menit',
+    targetJam: t.targetJam || '',
     catatan: t.catatan || '',
     detail: t.detail || '',
     proyekNama: found.tipe === 'proyek' ? found.proyekNama : '(dari Catatan)',
@@ -17031,6 +17137,7 @@ function renderProyek() {
             <select class="status-select" onchange="setTaskStatus('${refId}', this.value)">
               ${opsiStatus(t.status)}
             </select>
+            ${db.proyek.length > 1 ? `<button class="ghost small" onclick="bukaModalPindahTugas('${p.id}','${t.id}')" title="Pindah tugas ke proyek lain">Pindah</button>` : ''}
             <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
             <button class="success small" onclick="arsipkanSelesai('${refId}')" title="Arsipkan ke Selesai">Selesai</button>
           </div>
@@ -17050,6 +17157,7 @@ function renderProyek() {
           <span class="num-badge">${pi+1}</span>
           <span class="title editable" onclick="editNamaProyek('${p.id}')" title="Klik untuk edit">${highlight(p.nama, q)}</span>
           <span class="count-badge">${p.tugas.length} tugas</span>
+          ${db.proyek.length > 1 ? `<button class="ghost small" onclick="bukaModalGabungProyek('${p.id}')" title="Gabungkan semua tugas ke proyek lain lalu hapus proyek ini">Gabung</button>` : ''}
           <button class="success small" onclick="bukaTemplateWA('proyek','${p.id}')" title="Kirim daftar tugas proyek ini ke WhatsApp">WA Proyek</button>
           <button class="danger small" onclick="hapusProyek('${p.id}')">Hapus Proyek</button>
         </div>
@@ -17203,6 +17311,9 @@ function pindahCatatanKeProyek(catatanId) {
     pic: c.pic || '',
     mulai: c.mulai || '',
     deadline: c.deadline || '',
+    targetDurasi: c.targetDurasi || '',
+    targetSatuan: c.targetSatuan === 'jam' ? 'jam' : 'menit',
+    targetJam: c.targetJam || '',
     catatan: c.catatan || '',
     detail: c.detail || ''
   });
@@ -17506,11 +17617,12 @@ function renderTimeline() {
         </td>`;
       }).join('');
 
+      const targetTxt = formatTargetText(t);
       return `<tr>
         <td class="tl-task-col">
           <div style="font-weight:600;color:var(--t1);">${esc(t.teks)}</div>
           <div style="font-size:11px;color:var(--t3);margin-top:2px;">
-            ${esc(source)} ${picObj ? `• ${esc(picObj.nama)}` : ''} • ${s} → ${e}
+            ${esc(source)} ${picObj ? `• ${esc(picObj.nama)}` : ''} • ${s} → ${e}${targetTxt ? ` • Target: ${esc(targetTxt)}` : ''}
           </div>
         </td>
         ${cells}
@@ -17530,7 +17642,7 @@ function renderTimeline() {
     html += '<div class="empty">Semua tugas aktif sudah terjadwal.</div>';
   } else {
     html += `<div class="report-table-wrap"><table class="report-table">
-      <thead><tr><th>Sumber</th><th>Tugas</th><th>PIC</th><th>Set Mulai</th><th>Set Deadline</th></tr></thead>
+      <thead><tr><th>Sumber</th><th>Tugas</th><th>PIC</th><th>Set Mulai</th><th>Set Deadline</th><th>Target Lama</th><th>Target Jam</th></tr></thead>
       <tbody>${unscheduled.map(({ refId, source, t }) => `
         <tr>
           <td>${esc(source)}</td>
@@ -17538,6 +17650,16 @@ function renderTimeline() {
           <td><select class="pic-select" onchange="setTaskPic('${refId}', this.value)">${opsiPic(t.pic)}</select></td>
           <td><input type="date" style="width:130px;margin:0;padding:4px 7px;font-size:12px;" value="${esc(t.mulai || '')}" onchange="setTaskMulai('${refId}', this.value)"></td>
           <td><input type="date" style="width:130px;margin:0;padding:4px 7px;font-size:12px;" value="${esc(t.deadline || '')}" onchange="setTaskDeadline('${refId}', this.value)"></td>
+          <td>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <input type="number" min="1" placeholder="-" style="width:54px;margin:0;padding:4px 6px;font-size:12px;" value="${esc(t.targetDurasi || '')}" onchange="setTaskTargetDurasi('${refId}', this.value)">
+              <select style="width:68px;margin:0;padding:4px 4px;font-size:12px;" onchange="setTaskTargetSatuan('${refId}', this.value)">
+                <option value="menit" ${t.targetSatuan!=='jam'?'selected':''}>Menit</option>
+                <option value="jam" ${t.targetSatuan==='jam'?'selected':''}>Jam</option>
+              </select>
+            </div>
+          </td>
+          <td><input type="time" style="width:100px;margin:0;padding:4px 7px;font-size:12px;" value="${esc(t.targetJam || '')}" onchange="setTaskTargetJam('${refId}', this.value)"></td>
         </tr>
       `).join('')}</tbody>
     </table></div>`;
@@ -18118,6 +18240,16 @@ function bukaModalAtur(refId) {
   const statusSel = document.getElementById('atur-status');
   statusSel.innerHTML = opsiStatus(t.status || 'todo');
   statusWrap.style.display = found.tipe === 'proyek' ? '' : 'none';
+  const proyekWrap = document.getElementById('atur-proyek-wrap');
+  const proyekSel = document.getElementById('atur-proyek');
+  if (proyekWrap && proyekSel) {
+    if (found.tipe === 'proyek' && db.proyek.length > 1) {
+      proyekSel.innerHTML = db.proyek.map(p => `<option value="${p.id}" ${p.id===found.proyekId?'selected':''}>${esc(p.nama)}</option>`).join('');
+      proyekWrap.style.display = '';
+    } else {
+      proyekWrap.style.display = 'none';
+    }
+  }
   const katWrap = document.getElementById('atur-kategori-wrap');
   const katSel = document.getElementById('atur-kategori');
   if (katWrap && katSel) {
@@ -18128,6 +18260,9 @@ function bukaModalAtur(refId) {
   document.getElementById('atur-pic').innerHTML = opsiPic(t.pic || '');
   document.getElementById('atur-mulai').value = t.mulai || '';
   document.getElementById('atur-deadline').value = t.deadline || '';
+  document.getElementById('atur-target-durasi').value = t.targetDurasi || '';
+  document.getElementById('atur-target-satuan').value = t.targetSatuan === 'jam' ? 'jam' : 'menit';
+  document.getElementById('atur-target-jam').value = t.targetJam || '';
   document.getElementById('atur-detail').value = t.detail || '';
   document.getElementById('atur-catatan').value = t.catatan || '';
   document.getElementById('atur-infogrup').checked = !!t.infoGrup;
@@ -18146,8 +18281,13 @@ function simpanModalAtur() {
   const teks = document.getElementById('atur-teks').value.trim();
   if (!teks) return alert('Judul tugas tidak boleh kosong.');
   found.task.teks = teks;
+  let targetProyekId = null;
   if (found.tipe === 'proyek') {
     found.task.status = document.getElementById('atur-status').value;
+    const proyekSel = document.getElementById('atur-proyek');
+    if (proyekSel && proyekSel.value && proyekSel.value !== found.proyekId) {
+      targetProyekId = proyekSel.value;
+    }
   } else if (found.tipe === 'catatan') {
     const katSel = document.getElementById('atur-kategori');
     if (katSel) found.task.kategori = katSel.value === 'spv' ? 'spv' : 'umum';
@@ -18156,11 +18296,109 @@ function simpanModalAtur() {
   found.task.pic = document.getElementById('atur-pic').value;
   found.task.mulai = document.getElementById('atur-mulai').value || '';
   found.task.deadline = document.getElementById('atur-deadline').value || '';
+  const durRaw = parseInt(document.getElementById('atur-target-durasi').value, 10);
+  found.task.targetDurasi = (!isNaN(durRaw) && durRaw > 0) ? String(durRaw) : '';
+  found.task.targetSatuan = document.getElementById('atur-target-satuan').value === 'jam' ? 'jam' : 'menit';
+  found.task.targetJam = document.getElementById('atur-target-jam').value || '';
   found.task.detail = document.getElementById('atur-detail').value.trim();
   found.task.catatan = document.getElementById('atur-catatan').value.trim();
   found.task.infoGrup = document.getElementById('atur-infogrup').checked;
+
+  if (targetProyekId) {
+    pindahTugasKeProyekLangsung(found.proyekId, found.task.id, targetProyekId, true);
+  }
   tutupModalAtur();
   renderAll();
+}
+
+// ============================================================
+// PINDAH TUGAS KE PROYEK LAIN & GABUNG PROYEK
+// ============================================================
+let pgState = null;
+
+function pindahTugasKeProyekLangsung(fromProyekId, tugasId, toProyekId, skipRender) {
+  if (!fromProyekId || !toProyekId || fromProyekId === toProyekId) return false;
+  const src = db.proyek.find(p => p.id === fromProyekId);
+  const dst = db.proyek.find(p => p.id === toProyekId);
+  if (!src || !dst) return false;
+  const idx = src.tugas.findIndex(t => t.id === tugasId);
+  if (idx === -1) return false;
+  const [task] = src.tugas.splice(idx, 1);
+  dst.tugas.push(task);
+  const oldRef = `proyek|${fromProyekId}|${tugasId}`;
+  const newRef = `proyek|${toProyekId}|${tugasId}`;
+  db.todo.forEach(td => { if (td.refId === oldRef) td.refId = newRef; });
+  if (!skipRender) renderAll();
+  return true;
+}
+
+function bukaModalPindahTugas(proyekId, tugasId) {
+  const src = db.proyek.find(p => p.id === proyekId);
+  const task = src ? src.tugas.find(t => t.id === tugasId) : null;
+  if (!src || !task) return;
+  const others = db.proyek.filter(p => p.id !== proyekId);
+  if (!others.length) return alert('Belum ada proyek lain untuk tujuan pemindahan.');
+
+  pgState = { mode: 'pindah_tugas', proyekId, tugasId };
+  document.getElementById('pg-modal-title').textContent = 'Pindah Tugas ke Proyek Lain';
+  document.getElementById('pg-modal-desc').innerHTML =
+    `Tugas: <b>${esc(task.teks)}</b><br>Dari proyek: <b>${esc(src.nama)}</b>`;
+  document.getElementById('pg-target-label').textContent = 'Pilih Proyek Tujuan';
+  document.getElementById('pg-target-proyek').innerHTML = others.map(p =>
+    `<option value="${p.id}">${esc(p.nama)} (${p.tugas.length} tugas)</option>`
+  ).join('');
+  document.getElementById('pg-confirm-btn').textContent = 'Pindahkan Tugas';
+  document.getElementById('modal-pindah-gabung').classList.remove('hidden');
+}
+
+function bukaModalGabungProyek(sourceProyekId) {
+  const src = db.proyek.find(p => p.id === sourceProyekId);
+  if (!src) return;
+  const others = db.proyek.filter(p => p.id !== sourceProyekId);
+  if (!others.length) return alert('Minimal harus ada 2 proyek untuk menggabungkan proyek.');
+
+  pgState = { mode: 'gabung_proyek', sourceProyekId };
+  document.getElementById('pg-modal-title').textContent = 'Gabung Proyek ke Proyek Lain';
+  document.getElementById('pg-modal-desc').innerHTML =
+    `Semua tugas (${src.tugas.length}) di proyek <b>${esc(src.nama)}</b> akan dipindahkan ke proyek tujuan, lalu proyek <b>${esc(src.nama)}</b> akan menjadi kosong dan dihapus.`;
+  document.getElementById('pg-target-label').textContent = 'Gabungkan ke Proyek';
+  document.getElementById('pg-target-proyek').innerHTML = others.map(p =>
+    `<option value="${p.id}">${esc(p.nama)} (${p.tugas.length} tugas)</option>`
+  ).join('');
+  document.getElementById('pg-confirm-btn').textContent = 'Gabung & Hapus Proyek Asal';
+  document.getElementById('modal-pindah-gabung').classList.remove('hidden');
+}
+
+function tutupModalPindahGabung() {
+  document.getElementById('modal-pindah-gabung').classList.add('hidden');
+  pgState = null;
+}
+
+function konfirmasiPindahGabung() {
+  if (!pgState) return;
+  const targetId = document.getElementById('pg-target-proyek')?.value || '';
+  if (!targetId) return alert('Pilih proyek tujuan terlebih dahulu.');
+
+  if (pgState.mode === 'pindah_tugas') {
+    const ok = pindahTugasKeProyekLangsung(pgState.proyekId, pgState.tugasId, targetId, false);
+    tutupModalPindahGabung();
+    if (!ok) alert('Gagal memindahkan tugas.');
+  } else if (pgState.mode === 'gabung_proyek') {
+    const src = db.proyek.find(p => p.id === pgState.sourceProyekId);
+    const dst = db.proyek.find(p => p.id === targetId);
+    if (!src || !dst || src.id === dst.id) return;
+    const movedIds = src.tugas.map(t => t.id);
+    dst.tugas.push(...src.tugas);
+    src.tugas = [];
+    movedIds.forEach(tid => {
+      const oldRef = `proyek|${src.id}|${tid}`;
+      const newRef = `proyek|${dst.id}|${tid}`;
+      db.todo.forEach(td => { if (td.refId === oldRef) td.refId = newRef; });
+    });
+    db.proyek = db.proyek.filter(p => p.id !== src.id);
+    tutupModalPindahGabung();
+    renderAll();
+  }
 }
 
 function waDariModalAtur() {
@@ -18186,16 +18424,53 @@ function hapusDariModalAtur() {
   }
 }
 
+const LOCK_PASSWORD = 'taksmanagerrohman';
+
 function toggleLock() {
-  if (isLocked && !confirm('Buka kunci data? Fitur hapus & reset akan aktif kembali.')) return;
-  isLocked = !isLocked;
-  try { localStorage.setItem(LOCK_KEY, isLocked ? '1' : '0'); } catch (e) {}
+  if (isLocked) {
+    tutupHeaderMenu();
+    bukaModalUnlock();
+    return;
+  }
+  isLocked = true;
+  try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) {}
   updateLockUI();
+}
+
+function bukaModalUnlock() {
+  const inp = document.getElementById('unlock-password-input');
+  const err = document.getElementById('unlock-error-msg');
+  if (inp) inp.value = '';
+  if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  document.getElementById('modal-unlock').classList.remove('hidden');
+  setTimeout(() => { if (inp) inp.focus(); }, 60);
+}
+
+function tutupModalUnlock() {
+  document.getElementById('modal-unlock').classList.add('hidden');
+}
+
+function konfirmasiUnlock() {
+  const inp = document.getElementById('unlock-password-input');
+  const err = document.getElementById('unlock-error-msg');
+  const pass = inp ? inp.value : '';
+  if (pass !== LOCK_PASSWORD) {
+    if (err) {
+      err.textContent = 'Password salah. Coba lagi.';
+      err.classList.remove('hidden');
+    }
+    if (inp) inp.focus();
+    return;
+  }
+  isLocked = false;
+  try { localStorage.setItem(LOCK_KEY, '0'); } catch (e) {}
+  updateLockUI();
+  tutupModalUnlock();
 }
 
 function cekKunci() {
   if (!isLocked) return false;
-  alert('Mode Terkunci aktif. Klik tombol "Terkunci (Klik Buka)" di pojok kanan atas jika ingin menghapus atau mereset data.');
+  alert('Mode Terkunci aktif. Buka lewat Menu → "Terkunci (Klik Buka)" dan masukkan password untuk menghapus atau mereset data.');
   return true;
 }
 
