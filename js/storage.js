@@ -35,8 +35,10 @@ function exportJson() {
   const a = document.createElement('a');
   a.href = url;
   a.download = 'task-data-' + todayStr() + '.json';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function importJson(ev) {
