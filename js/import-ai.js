@@ -1,0 +1,256 @@
+// ============================================================
+// IMPORT TUGAS DARI ANALISA AI (GEMINI)
+// ============================================================
+const AI_PROMPT_TEMPLATE = `Tolong analisa file dan pesan WA dari bos saya ini. Jelaskan intinya problemnya apa dan solusinya dalam 1 kalimat/paragraf pendek, lalu pecah menjadi daftar tugas dengan format persis seperti di bawah ini agar bisa langsung saya import ke Task Manager:
+
+PROYEK: [Nama Proyek atau Umum]
+1. TUGAS: [Judul tugas singkat dan jelas]
+   DETAIL: [Penjelasan singkat problem & solusinya dalam 1 kalimat/paragraf pendek]
+   PRIORITAS: [urgent / sedang / biasa]
+   ESTIMASI: [angka menit atau jam, contoh: 45 menit atau 2 jam]
+   CATATAN: [Catatan/kendala jika ada, atau -]`;
+
+let aiParsedTasks = [];
+let aiDetectedProject = '';
+
+function salinPromptAI() {
+  copyToClipboard(AI_PROMPT_TEMPLATE);
+}
+
+function bukaModalImportAI() {
+  const sel = document.getElementById('ai-target-proyek');
+  if (sel) {
+    let opts = '<option value="__new">+ Buat Proyek Baru (sesuai hasil AI / nama di bawah)</option>';
+    db.proyek.forEach(p => {
+      opts += `<option value="${esc(p.id)}">Proyek: ${esc(p.nama)}</option>`;
+    });
+    sel.innerHTML = opts;
+    if (db.proyek.length) sel.value = db.proyek[0].id;
+  }
+  onAiTargetProyekChange();
+  const input = document.getElementById('ai-raw-input');
+  if (input && !input.value.trim()) {
+    aiParsedTasks = [];
+    renderAiImportPreview();
+  }
+  document.getElementById('modal-import-ai')?.classList.remove('hidden');
+}
+
+function tutupModalImportAI() {
+  document.getElementById('modal-import-ai')?.classList.add('hidden');
+}
+
+function onAiTargetProyekChange() {
+  const sel = document.getElementById('ai-target-proyek');
+  const newWrap = document.getElementById('ai-new-proyek-wrap');
+  if (sel && newWrap) {
+    newWrap.style.display = sel.value === '__new' ? '' : 'none';
+  }
+}
+
+function parsePrioritasAI(raw) {
+  const s = (raw || '').toLowerCase();
+  if (/urgent|tinggi|high|penting|kritis|segera/.test(s)) return 'urgent';
+  if (/sedang|medium|menengah|normal/.test(s)) return 'sedang';
+  return 'biasa';
+}
+
+function parseEstimasiAI(raw) {
+  const s = (raw || '').toLowerCase();
+  const m = s.match(/(\d+)\s*(jam|j|hr|hour|menit|mnt|min|m)?/i);
+  if (!m) return { durasi: '', satuan: 'menit' };
+  const num = parseInt(m[1], 10);
+  if (isNaN(num) || num <= 0) return { durasi: '', satuan: 'menit' };
+  const unitRaw = (m[2] || '').toLowerCase();
+  const satuan = /^(jam|j|hr|hour)/.test(unitRaw) ? 'jam' : 'menit';
+  return { durasi: String(num), satuan };
+}
+
+function parseAnalisaAIText(rawText) {
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  let proyekNama = '';
+  const tasks = [];
+  let cur = null;
+  let lastField = '';
+
+  const flush = () => {
+    if (cur && cur.teks) {
+      cur.teks = cur.teks.trim();
+      cur.detail = cur.detail.trim();
+      cur.catatan = cur.catatan.trim();
+      if (cur.catatan === '-' || /^tidak ada$/i.test(cur.catatan)) cur.catatan = '';
+      tasks.push(cur);
+    }
+    cur = null;
+    lastField = '';
+  };
+
+  for (let rawLine of lines) {
+    const clean = rawLine.replace(/\*\*/g, '').replace(/__/g, '').trim();
+    if (!clean) continue;
+
+    const mProyek = clean.match(/^PROYEK\s*:\s*(.+)$/i);
+    if (mProyek) {
+      proyekNama = mProyek[1].replace(/^\[|\]$/g, '').trim();
+      continue;
+    }
+
+    const mTugasPrefix = clean.match(/^(?:[-•*]|\d+[.)])?\s*TUGAS\s*:\s*(.+)$/i);
+    const mNumbered = clean.match(/^(\d+)[.)]\s+(.+)$/);
+
+    if (mTugasPrefix) {
+      flush();
+      cur = { teks: mTugasPrefix[1], detail: '', prioritas: 'biasa', targetDurasi: '', targetSatuan: 'menit', catatan: '', pic: '', checked: true };
+      lastField = 'teks';
+      continue;
+    }
+
+    if (mNumbered && !/^(DETAIL|SOLUSI|PROBLEM|PRIORITAS|ESTIMASI|DURASI|WAKTU|CATATAN|KENDALA)\s*:/i.test(mNumbered[2])) {
+      flush();
+      cur = { teks: mNumbered[2].replace(/^TUGAS\s*:\s*/i, ''), detail: '', prioritas: 'biasa', targetDurasi: '', targetSatuan: 'menit', catatan: '', pic: '', checked: true };
+      lastField = 'teks';
+      continue;
+    }
+
+    if (!cur) continue;
+
+    const mDetail = clean.match(/^(?:DETAIL|SOLUSI|PROBLEM|DESKRIPSI)\s*:\s*(.+)$/i);
+    if (mDetail) {
+      cur.detail = cur.detail ? `${cur.detail} ${mDetail[1]}` : mDetail[1];
+      lastField = 'detail';
+      continue;
+    }
+
+    const mPrio = clean.match(/^PRIORITAS\s*:\s*(.+)$/i);
+    if (mPrio) {
+      cur.prioritas = parsePrioritasAI(mPrio[1]);
+      lastField = '';
+      continue;
+    }
+
+    const mEst = clean.match(/^(?:ESTIMASI|DURASI|WAKTU)\s*:\s*(.+)$/i);
+    if (mEst) {
+      const est = parseEstimasiAI(mEst[1]);
+      cur.targetDurasi = est.durasi;
+      cur.targetSatuan = est.satuan;
+      lastField = '';
+      continue;
+    }
+
+    const mCat = clean.match(/^(?:CATATAN|KENDALA)\s*:\s*(.+)$/i);
+    if (mCat) {
+      cur.catatan = mCat[1];
+      lastField = 'catatan';
+      continue;
+    }
+
+    if (lastField === 'detail') {
+      cur.detail += ' ' + clean;
+    } else if (lastField === 'catatan') {
+      cur.catatan += ' ' + clean;
+    }
+  }
+  flush();
+
+  return { proyekNama, tasks };
+}
+
+function prosesPreviewImportAI() {
+  const raw = document.getElementById('ai-raw-input')?.value || '';
+  const res = parseAnalisaAIText(raw);
+  aiDetectedProject = res.proyekNama;
+  aiParsedTasks = res.tasks;
+
+  const newNamaEl = document.getElementById('ai-new-proyek-nama');
+  if (newNamaEl && res.proyekNama && !newNamaEl.value.trim()) {
+    newNamaEl.value = res.proyekNama;
+  }
+  renderAiImportPreview();
+}
+
+function renderAiImportPreview() {
+  const wrap = document.getElementById('ai-import-preview');
+  const btn = document.getElementById('ai-confirm-btn');
+  if (!wrap) return;
+
+  if (!aiParsedTasks.length) {
+    wrap.innerHTML = '<div class="empty" style="padding:14px;">Tempel hasil analisa AI di atas lalu klik <b>Proses &amp; Preview</b>.</div>';
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  if (btn) btn.disabled = false;
+  const prioBadge = p => p === 'urgent'
+    ? '<span class="badge red">Urgent</span>'
+    : p === 'sedang'
+      ? '<span class="badge orange">Sedang</span>'
+      : '<span class="badge gray">Biasa</span>';
+  wrap.innerHTML = aiParsedTasks.map((t, idx) => `
+    <div class="ai-preview-card">
+      <div class="ai-preview-top">
+        <label class="checklist" style="margin:0;align-items:flex-start;gap:8px;flex:1;cursor:pointer;">
+          <input type="checkbox" ${t.checked ? 'checked' : ''} onchange="aiParsedTasks[${idx}].checked = this.checked">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:600;color:var(--t1);font-size:14px;line-height:1.45;">${esc(t.teks)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+              ${prioBadge(t.prioritas)}
+              ${t.targetDurasi ? `<span class="badge blue">Estimasi: ${esc(t.targetDurasi)} ${t.targetSatuan}</span>` : ''}
+            </div>
+            ${t.detail ? `<div style="font-size:13px;color:var(--t2);margin-top:7px;line-height:1.55;"><b>Detail:</b> ${esc(t.detail)}</div>` : ''}
+            ${t.catatan ? `<div style="font-size:12.5px;color:var(--amber);margin-top:5px;line-height:1.45;"><b>Catatan:</b> ${esc(t.catatan)}</div>` : ''}
+          </div>
+        </label>
+        <select class="pic-select" onchange="aiParsedTasks[${idx}].pic = this.value" style="min-width:130px;margin:0;">
+          ${opsiPic(t.pic)}
+        </select>
+      </div>
+    </div>
+  `).join('');
+}
+
+function konfirmasiImportAI() {
+  const dipilih = aiParsedTasks.filter(t => t.checked);
+  if (!dipilih.length) return alert('Pilih minimal 1 tugas untuk dimasukkan.');
+
+  const sel = document.getElementById('ai-target-proyek');
+  let targetProyek = null;
+  if (sel && sel.value !== '__new') {
+    targetProyek = db.proyek.find(p => p.id === sel.value);
+  }
+  if (!targetProyek) {
+    const namaBaru = (document.getElementById('ai-new-proyek-nama')?.value || aiDetectedProject || 'Tugas Baru dari AI').trim();
+    targetProyek = db.proyek.find(p => p.nama.toLowerCase() === namaBaru.toLowerCase());
+    if (!targetProyek) {
+      targetProyek = { id: uid(), nama: namaBaru, tugas: [], collapsed: false };
+      db.proyek.push(targetProyek);
+    }
+  }
+
+  dipilih.forEach(item => {
+    const targetJam = item.targetDurasi ? hitungTargetJamOtomatis(item.targetDurasi, item.targetSatuan) : '';
+    targetProyek.tugas.push({
+      id: uid(),
+      teks: item.teks,
+      status: 'todo',
+      infoGrup: false,
+      dibuat: todayStr(),
+      prioritas: item.prioritas || 'biasa',
+      pic: item.pic || '',
+      mulai: '',
+      deadline: '',
+      targetDurasi: item.targetDurasi || '',
+      targetSatuan: item.targetSatuan === 'jam' ? 'jam' : 'menit',
+      targetJam,
+      catatan: item.catatan || '',
+      detail: item.detail || '',
+      menunggu: '',
+      menungguSejak: ''
+    });
+  });
+
+  const input = document.getElementById('ai-raw-input');
+  if (input) input.value = '';
+  aiParsedTasks = [];
+  tutupModalImportAI();
+  renderAll();
+}

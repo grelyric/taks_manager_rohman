@@ -1,0 +1,319 @@
+// ============================================================
+// TAB 2: CATATAN (UMUM & SPV)
+// ============================================================
+const CATATAN_TAB_KEY = 'task_manager_it_catatan_tab';
+let catatanSubTab = 'umum';
+try {
+  const savedCt = localStorage.getItem(CATATAN_TAB_KEY);
+  if (savedCt === 'umum' || savedCt === 'spv') catatanSubTab = savedCt;
+} catch (e) {}
+
+function setCatatanSubTab(tab) {
+  catatanSubTab = tab === 'spv' ? 'spv' : 'umum';
+  try { localStorage.setItem(CATATAN_TAB_KEY, catatanSubTab); } catch (e) {}
+  document.querySelectorAll('.subtab[data-catatan-tab]').forEach(el => {
+    el.classList.toggle('active', el.dataset.catatanTab === catatanSubTab);
+  });
+  const inp = document.getElementById('catatan-input');
+  if (inp) {
+    inp.placeholder = catatanSubTab === 'spv'
+      ? 'Tulis catatan khusus SPV di sini...'
+      : 'Tulis catatan tugas baru di sini...';
+  }
+  renderCatatan();
+  updateSearchInfo();
+}
+
+function updateCatatanSubTabUI() {
+  document.querySelectorAll('.subtab[data-catatan-tab]').forEach(el => {
+    el.classList.toggle('active', el.dataset.catatanTab === catatanSubTab);
+  });
+  const umumCount = db.catatan.filter(c => (c.kategori || 'umum') === 'umum').length;
+  const spvCount = db.catatan.filter(c => c.kategori === 'spv').length;
+  const bU = document.getElementById('subtab-badge-umum');
+  const bS = document.getElementById('subtab-badge-spv');
+  if (bU) bU.textContent = umumCount;
+  if (bS) bS.textContent = spvCount;
+}
+
+function tambahCatatan() {
+  const ta = document.getElementById('catatan-input');
+  const teks = ta.value.trim();
+  if (!teks) return alert('Tulis catatan dulu!');
+  db.catatan.push({
+    id: uid(), teks, dibuat: todayStr(),
+    status: 'todo', infoGrup: false,
+    prioritas: 'biasa',
+    pic: '', mulai: '', deadline: '', catatan: '', detail: '',
+    kategori: catatanSubTab
+  });
+  ta.value = '';
+  renderAll();
+}
+
+function hapusCatatan(id) {
+  if (cekKunci()) return;
+  if (!confirm('Hapus catatan ini?')) return;
+  const refId = `catatan|${id}`;
+  db.todo = db.todo.filter(t => t.refId !== refId);
+  db.catatan = db.catatan.filter(x => x.id !== id);
+  renderAll();
+}
+
+function pindahCatatanKeProyek(catatanId) {
+  const c = db.catatan.find(x => x.id === catatanId);
+  if (!c) return;
+  if (!db.proyek.length) return alert('Belum ada proyek. Buat proyek dulu di tab Tugas Utama.');
+  const daftar = db.proyek.map((p, i) => `${i+1}. ${p.nama}`).join('\n');
+  const pilih = prompt(`Pindah ke proyek mana?\n\n${daftar}\n\nKetik nomor:`, '1');
+  if (!pilih) return;
+  const idx = parseInt(pilih) - 1;
+  if (isNaN(idx) || !db.proyek[idx]) return alert('Nomor tidak valid.');
+
+  const newTugasId = uid();
+  db.proyek[idx].tugas.push({
+    id: newTugasId,
+    teks: c.teks,
+    status: c.status || 'todo',
+    infoGrup: !!c.infoGrup,
+    dibuat: todayStr(),
+    prioritas: c.prioritas || 'biasa',
+    pic: c.pic || '',
+    mulai: c.mulai || '',
+    deadline: c.deadline || '',
+    targetDurasi: c.targetDurasi || '',
+    targetSatuan: c.targetSatuan === 'jam' ? 'jam' : 'menit',
+    targetJam: c.targetJam || '',
+    catatan: c.catatan || '',
+    detail: c.detail || ''
+  });
+
+  // Update referensi di todo dari 'catatan|<id>' ke 'proyek|<proyekId>|<tugasId>'
+  const oldRef = `catatan|${catatanId}`;
+  const newRef = `proyek|${db.proyek[idx].id}|${newTugasId}`;
+  db.todo.forEach(t => { if (t.refId === oldRef) t.refId = newRef; });
+
+  db.catatan = db.catatan.filter(x => x.id !== catatanId);
+  renderAll();
+  alert('✅ Dipindah ke proyek: ' + db.proyek[idx].nama);
+}
+
+function pindahKategoriCatatan(catatanId, targetKategori) {
+  const c = db.catatan.find(x => x.id === catatanId);
+  if (!c) return;
+  c.kategori = targetKategori === 'spv' ? 'spv' : 'umum';
+  renderAll();
+}
+
+function getCatatanFiltered() {
+  const listByTab = db.catatan.filter(c => (c.kategori || 'umum') === catatanSubTab);
+  const q = searchCatatan;
+  const dari = document.getElementById('catatan-dari')?.value || '';
+  const sampai = document.getElementById('catatan-sampai')?.value || '';
+  return listByTab.filter(c => {
+    if (dari && (c.dibuat || '') < dari) return false;
+    if (sampai && (c.dibuat || '') > sampai) return false;
+    if (q) {
+      const m = c.teks.toLowerCase().includes(q) ||
+        (c.catatan || '').toLowerCase().includes(q) ||
+        (c.detail || '').toLowerCase().includes(q);
+      if (!m) return false;
+    }
+    return true;
+  });
+}
+
+function resetFilterCatatan() {
+  const d1 = document.getElementById('catatan-dari');
+  const d2 = document.getElementById('catatan-sampai');
+  if (d1) d1.value = '';
+  if (d2) d2.value = '';
+  renderCatatan();
+  updateSearchInfo();
+}
+
+function renderCatatan() {
+  updateCatatanSubTabUI();
+  const box = document.getElementById('list-catatan');
+  const listByTab = db.catatan.filter(c => (c.kategori || 'umum') === catatanSubTab);
+  if (!listByTab.length) {
+    box.innerHTML = `<div class="empty">Belum ada ${catatanSubTab === 'spv' ? 'catatan SPV' : 'catatan umum'}.</div>`;
+    return;
+  }
+
+  const q = searchCatatan;
+  const catatanTampil = getCatatanFiltered();
+
+  if (!catatanTampil.length) {
+    box.innerHTML = '<div class="empty">Tidak ada catatan yang cocok dengan filter atau pencarian.</div>';
+    return;
+  }
+
+  box.innerHTML = catatanTampil.map((c, idxTab) => {
+    const i = idxTab;
+    const refId = `catatan|${c.id}`;
+    const inTodo = isRefInTodo(refId);
+    const prio = c.prioritas || 'biasa';
+    const prioClass = prio === 'sedang' ? 'prio-sedang' : prio === 'urgent' ? 'prio-urgent' : '';
+    const detailHtml = c.detail
+      ? `<div class="task-detail" onclick="bukaModalAtur('${refId}')" title="Klik untuk atur">Detail: ${highlight(c.detail, q)}</div>`
+      : '';
+    const noteHtml = c.catatan
+      ? `<div class="task-note" onclick="bukaModalAtur('${refId}')" title="Klik untuk atur">${highlight(c.catatan, q)}</div>`
+      : '';
+    return `
+      <div class="task draggable-task ${prioClass}"
+        data-catatan-id="${c.id}"
+        ondragstart="onDragStartCatatan(event, '${c.id}')"
+        ondragover="onDragOverCatatan(event, '${c.id}')"
+        ondrop="onDropCatatan(event, '${c.id}')"
+        ondragend="onDragEndAll(event)">
+        <span class="drag-handle" title="Geser untuk pindah posisi" onmousedown="enableDrag(this, '.task')" onmouseup="disableDrag(this, '.task')">⋮⋮</span>
+        <div class="num">${i+1}.</div>
+        <div class="text">
+          <div class="title-line">
+            <span class="editable edit-input-sm" onclick="editTeksCatatan('${c.id}')" title="Klik untuk edit">${highlight(c.teks, q)}</span>
+            ${STATUS_BADGE[c.status] || ''}
+            ${renderPicBadge(c.pic)}
+            ${renderDeadlineBadge(c)}
+            ${inTodo ? '<span class="badge yellow">ada di To-Do</span>' : ''}
+          </div>
+          <div class="meta">Dibuat: ${formatTanggal(c.dibuat)}${c.infoGrup ? ' • Sudah info di grup' : ''}</div>
+          ${detailHtml}
+          ${noteHtml}
+        </div>
+        <div class="actions">
+          <button class="primary small" onclick="pindahCatatanKeProyek('${c.id}')">Ke Proyek</button>
+          ${catatanSubTab === 'spv'
+            ? `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','umum')">Ke Umum</button>`
+            : `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','spv')">Ke SPV</button>`}
+          <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
+          <button class="success small" onclick="arsipkanSelesai('${refId}')">Selesai</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================
+// TAB 3: TO-DO
+// ============================================================
+function refreshPilihanSumber() {
+  const sel = document.getElementById('pilih-sumber');
+  const cur = sel.value;
+  let opts = '<option value="">— Pilih tugas dari Tugas Utama / Catatan —</option>';
+
+  const trunc = (s, max = 85) => s && s.length > max ? s.slice(0, max - 1) + '…' : s;
+
+  // Dari proyek — hanya yang belum ada di todo
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      const refId = `proyek|${p.id}|${t.id}`;
+      if (isRefInTodo(refId)) return;
+      opts += `<option value="${refId}" title="${esc(p.nama)} → ${esc(t.teks)}">[Proyek] ${esc(p.nama)} → ${esc(trunc(t.teks, 65))}</option>`;
+    });
+  });
+
+  // Dari catatan — hanya yang belum ada di todo
+  db.catatan.forEach(c => {
+    const refId = `catatan|${c.id}`;
+    if (isRefInTodo(refId)) return;
+    opts += `<option value="${refId}" title="${esc(c.teks)}">[Catatan] ${esc(trunc(c.teks, 75))}</option>`;
+  });
+
+  sel.innerHTML = opts;
+  sel.value = cur;
+}
+
+function tambahTodo(kapan) {
+  const sel = document.getElementById('pilih-sumber');
+  const refId = sel.value;
+  if (!refId) return alert('Pilih tugas dulu!');
+
+  if (!findTask(refId)) return alert('Tugas tidak ditemukan!');
+  if (isRefInTodo(refId)) return alert('Tugas sudah ada di To-Do!');
+
+  db.todo.push({
+    id: uid(),
+    refId,
+    kapan,
+    tanggal: todayStr()
+  });
+  sel.value = '';
+  renderAll();
+}
+
+function ubahKapan(id) {
+  const t = db.todo.find(x => x.id === id);
+  t.kapan = t.kapan === 'hari_ini' ? 'besok' : 'hari_ini';
+  renderAll();
+}
+
+function hapusTodo(id) {
+  if (!confirm('Hapus dari To-Do? (tugas aslinya tetap ada di Tugas Utama / Catatan)')) return;
+  db.todo = db.todo.filter(x => x.id !== id);
+  renderAll();
+}
+
+function renderTodo() {
+  const hariIni = db.todo.filter(t => t.kapan === 'hari_ini');
+  const besok = db.todo.filter(t => t.kapan === 'besok');
+
+  const renderList = (arr, kapan) => {
+    if (!arr.length) return '<div class="empty">Kosong.</div>';
+    return arr.map((item, i) => {
+      const d = getTaskDisplay(item.refId);
+      if (!d) {
+        return `<div class="todo-card">
+          <div class="todo-card-top">
+            <div class="num">${i+1}.</div>
+            <div class="text" style="color:var(--red);font-style:italic;">
+              Tugas sudah dihapus / tidak ditemukan
+            </div>
+          </div>
+          <div class="todo-card-actions">
+            <button type="button" class="danger small" onclick="hapusTodo('${item.id}')">Bersihkan</button>
+          </div>
+        </div>`;
+      }
+      const prio = d.prioritas || 'biasa';
+      const prioClass = prio === 'sedang' ? 'prio-sedang' : prio === 'urgent' ? 'prio-urgent' : '';
+      const moveLabel = kapan === 'hari_ini' ? '→ Besok' : '← Hari Ini';
+      return `
+        <div class="todo-card ${prioClass}">
+          <div class="todo-card-top">
+            <div class="num">${i+1}.</div>
+            <div class="text">
+              <div class="title-line">
+                <span class="editable edit-input-sm" onclick="editTeksDariRef('${item.refId}')" title="Klik untuk edit">${esc(d.teks)}</span>
+                ${STATUS_BADGE[d.status] || ''}
+                ${renderPicBadge(d.pic)}
+                ${renderDeadlineBadge(d)}
+              </div>
+              <div class="meta">${esc(d.proyekNama)} • ${formatTanggal(item.tanggal)}${d.infoGrup ? ' • Sudah info di grup' : ''}</div>
+              ${d.detail ? `<div class="task-detail" onclick="bukaModalAtur('${item.refId}')">Detail: ${esc(d.detail)}</div>` : ''}
+              ${d.catatan ? `<div class="task-note" onclick="bukaModalAtur('${item.refId}')">${esc(d.catatan)}</div>` : ''}
+            </div>
+          </div>
+          <div class="todo-card-actions">
+            <select class="status-select" onchange="setTaskStatus('${item.refId}', this.value)">
+              ${opsiStatus(d.status)}
+            </select>
+            <button type="button" class="ghost small" onclick="bukaModalAtur('${item.refId}')">Atur</button>
+            <button type="button" class="ghost small" onclick="ubahKapan('${item.id}')"
+              title="Pindah ${kapan==='hari_ini'?'ke besok':'ke hari ini'}">${moveLabel}</button>
+            <span class="todo-spacer"></span>
+            <button type="button" class="success small" onclick="arsipkanSelesai('${item.refId}')" title="Selesai">Selesai</button>
+            <button type="button" class="danger small" onclick="hapusTodo('${item.id}')" title="Keluarkan dari To-Do">Hapus</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  document.getElementById('list-hari-ini').innerHTML = renderList(hariIni, 'hari_ini');
+  document.getElementById('list-besok').innerHTML = renderList(besok, 'besok');
+  document.getElementById('count-hari-ini').textContent = hariIni.length;
+  document.getElementById('count-besok').textContent = besok.length;
+}
+
