@@ -74,6 +74,7 @@ function bukaTemplateWA(tipe, id1, id2) {
   const hideGaya = isUtama || tipe === 'laporan';
   document.getElementById('wa-gaya-wrap').style.display = hideGaya ? 'none' : 'flex';
   document.getElementById('wa-utama-controls').classList.toggle('hidden', !isUtama);
+  document.getElementById('wa-timeline-controls')?.classList.toggle('hidden', tipe !== 'timeline');
   if (isUtama) {
     renderWaUtamaControls();
   }
@@ -375,6 +376,8 @@ function generateTemplateWA() {
   } else if (tipe === 'timeline') {
     const fPic = document.getElementById('tl-filter-pic')?.value || '';
     const fProyek = document.getElementById('tl-filter-proyek')?.value || '';
+    const incTarget = !!document.getElementById('wa-tl-include-target')?.checked;
+    const incPrio = !!document.getElementById('wa-tl-include-prio')?.checked;
     const today = todayStr();
     const items = [];
     db.proyek.forEach(p => {
@@ -394,6 +397,8 @@ function generateTemplateWA() {
     const fmtLine = (x, idx) => {
       const pic = getPicInfo(x.t.pic)?.nama || 'Belum ditugaskan';
       const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
+      const prioLabel = PRIORITY_LIST.find(p => p.key === (x.t.prioritas || 'biasa'))?.label || 'Biasa';
+      const targetTxt = formatTargetText(x.t);
       const s = x.t.mulai ? formatTglPendek(x.t.mulai) : '?';
       const e = x.t.deadline ? formatTglPendek(x.t.deadline) : '?';
       let dlTag = '';
@@ -404,6 +409,8 @@ function generateTemplateWA() {
         else if (sisa === 1) dlTag = ' [BESOK]';
       }
       let out = `${idx + 1}. ${x.t.teks}${dlTag}\n   PIC: ${pic} | Jadwal: ${s} - ${e} | Status: ${st}`;
+      if (incPrio) out += ` | Prioritas: ${prioLabel}`;
+      if (incTarget && targetTxt) out += `\n   Target Selesai: ${targetTxt}`;
       if (x.t.catatan) out += `\n   Catatan: ${x.t.catatan}`;
       return out;
     };

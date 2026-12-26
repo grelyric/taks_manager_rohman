@@ -2743,6 +2743,16 @@
         <div id="wa-utama-start-nums" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
       </div>
     </div>
+    <div id="wa-timeline-controls" class="hidden" style="margin-bottom:10px;padding:10px 12px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-sm);">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+        <label class="checklist" style="margin:0;height:30px;">
+          <input type="checkbox" id="wa-tl-include-target" checked onchange="generateTemplateWA()"> Sertakan Target Selesai
+        </label>
+        <label class="checklist" style="margin:0;height:30px;">
+          <input type="checkbox" id="wa-tl-include-prio" checked onchange="generateTemplateWA()"> Sertakan Prioritas
+        </label>
+      </div>
+    </div>
     <textarea id="wa-preview" rows="12" style="font-family:inherit;font-size:13px;line-height:1.55;min-height:220px;"></textarea>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px;">
       <button class="ghost" onclick="tutupModalWA()">Batal</button>
