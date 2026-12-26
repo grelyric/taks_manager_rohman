@@ -515,7 +515,7 @@ function isiTemplateLaporanHarian() {
   const selesaiLis = selesaiHari.length
     ? selesaiHari.map(s => {
         const pic = s.picNama || getPicInfo(s.pic)?.nama || '';
-        return `<li><b>[${esc(s.proyek || 'Umum')}]</b> ${esc(s.teks)}${pic ? ` (${esc(pic)})` : ''}</li>`;
+        return `<li>[${esc(s.proyek || 'Umum')}] ${esc(s.teks)}${pic ? ` (${esc(pic)})` : ''}</li>`;
       }).join('')
     : '<li></li>';
 
@@ -526,9 +526,9 @@ function isiTemplateLaporanHarian() {
       const pic = getPicInfo(t.pic)?.nama || '';
       const stLabel = STATUS_LIST.find(s => s.key === t.status)?.label || t.status;
       if (t.status === 'blocked') {
-        kendalaList.push(`<li><b>[${esc(p.nama)}]</b> ${esc(t.teks)}${t.catatan ? `: ${esc(t.catatan)}` : ''}${pic ? ` (${esc(pic)})` : ''}</li>`);
+        kendalaList.push(`<li>[${esc(p.nama)}] ${esc(t.teks)}${t.catatan ? `: ${esc(t.catatan)}` : ''}${pic ? ` (${esc(pic)})` : ''}</li>`);
       } else if (t.status === 'progress' || t.status === 'lokal' || t.status === 'staging' || t.status === 'review') {
-        progresList.push(`<li><b>[${esc(p.nama)}]</b> ${esc(t.teks)} — <i>${esc(stLabel)}</i>${pic ? ` (${esc(pic)})` : ''}</li>`);
+        progresList.push(`<li>[${esc(p.nama)}] ${esc(t.teks)} — ${esc(stLabel)}${pic ? ` (${esc(pic)})` : ''}</li>`);
       }
     });
   });
@@ -575,22 +575,27 @@ function nodeToWaText(node, listCtx) {
   }
 
   let inner = Array.from(node.childNodes).map(c => nodeToWaText(c, listCtx)).join('');
+  const hasNestedList = !!(node.querySelector && node.querySelector('ol, ul'));
   if (tag === 'b' || tag === 'strong') {
     const t = inner.trim();
-    if (listCtx) return inner;
+    if (hasNestedList || inner.includes('\n')) return inner;
     return t ? `*${t}*` : '';
   }
   if (tag === 'i' || tag === 'em') {
     const t = inner.trim();
+    if (hasNestedList || inner.includes('\n')) return inner;
     return t ? `_${t}_` : '';
   }
   if (tag === 's' || tag === 'strike' || tag === 'del') {
     const t = inner.trim();
+    if (hasNestedList || inner.includes('\n')) return inner;
     return t ? `~${t}~` : '';
   }
   if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
     const t = inner.trim();
-    return t ? `\n*${t}*\n` : '';
+    if (!t) return '';
+    if (hasNestedList || inner.includes('\n')) return `\n${t}\n`;
+    return `\n*${t}*\n`;
   }
   if (tag === 'p' || tag === 'div') {
     const t = inner.replace(/\n{3,}/g, '\n\n').trim();
