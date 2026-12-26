@@ -1,14 +1,21 @@
 // ============================================================
 // IMPORT TUGAS DARI ANALISA AI (GEMINI)
 // ============================================================
-const AI_PROMPT_TEMPLATE = `Tolong analisa file dan pesan WA dari bos saya ini. Jelaskan intinya problemnya apa dan solusinya dalam 1 kalimat/paragraf pendek, lalu pecah menjadi daftar tugas dengan format persis seperti di bawah ini agar bisa langsung saya import ke Task Manager:
+const AI_PROMPT_TEMPLATE = `Tolong analisa file dan pesan WA dari bos saya ini.
+
+Aturan penting pengelompokan tugas:
+- JANGAN memecah sub-langkah teknis menjadi tugas terpisah.
+- Sesuaikan jumlah tugas dengan topik/poin inti dari atasan (jika ada 3 poin inti, buat 3 tugas; jika ada poin yang sangat berkaitan dan bisa dikerjakan sekaligus, boleh digabung; hanya pisah jika memang modul berbeda atau dikerjakan oleh orang berbeda).
+- Masukkan seluruh penjelasan problem, solusi, serta daftar langkah teknis yang harus dilakukan programmer ke dalam bagian DETAIL secara ringkas dan jelas.
+
+Gunakan format persis seperti di bawah ini agar bisa langsung saya import ke Task Manager:
 
 PROYEK: [Nama Proyek atau Umum]
-1. TUGAS: [Judul tugas singkat dan jelas]
-   DETAIL: [Penjelasan singkat problem & solusinya dalam 1 kalimat/paragraf pendek]
+1. TUGAS: [Judul tugas utama yang singkat & jelas]
+   DETAIL: [Ringkasan problem, solusi, dan poin teknis apa saja yang perlu dikerjakan dalam 1 paragraf padat]
    PRIORITAS: [urgent / sedang / biasa]
    ESTIMASI: [angka menit atau jam, contoh: 45 menit atau 2 jam]
-   CATATAN: [Catatan/kendala jika ada, atau -]`;
+   CATATAN: [Catatan/kendala/koordinasi jika ada, atau -]`;
 
 let aiParsedTasks = [];
 let aiDetectedProject = '';
@@ -67,7 +74,9 @@ function parseEstimasiAI(raw) {
 }
 
 function parseAnalisaAIText(rawText) {
-  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const normalizedRaw = String(rawText || '').replace(/\r\n/g, '\n');
+  const hasExplicitTugasTag = /(?:^|\n)\s*(?:[-•*]|\d+[.)])?\s*(?:\*\*|__)?TUGAS(?:\*\*|__)?\s*:/i.test(normalizedRaw);
+  const lines = normalizedRaw.split('\n');
   let proyekNama = '';
   const tasks = [];
   let cur = null;
@@ -96,7 +105,7 @@ function parseAnalisaAIText(rawText) {
     }
 
     const mTugasPrefix = clean.match(/^(?:[-•*]|\d+[.)])?\s*TUGAS\s*:\s*(.+)$/i);
-    const mNumbered = clean.match(/^(\d+)[.)]\s+(.+)$/);
+    const mNumbered = !hasExplicitTugasTag ? clean.match(/^(\d+)[.)]\s+(.+)$/) : null;
 
     if (mTugasPrefix) {
       flush();

@@ -3068,14 +3068,21 @@
           <button type="button" class="primary small" onclick="salinPromptAI()">Salin Prompt AI</button>
         </div>
         <div>Saat mendapat file atau chat panjang dari atasan, kirimkan ke AI dengan prompt berikut agar hasilnya bisa langsung ditempel di tombol <b>Import dari AI</b> (tab Tugas Utama):</div>
-        <pre class="ai-prompt-box">Tolong analisa file dan pesan WA dari bos saya ini. Jelaskan intinya problemnya apa dan solusinya dalam 1 kalimat/paragraf pendek, lalu pecah menjadi daftar tugas dengan format persis seperti di bawah ini agar bisa langsung saya import ke Task Manager:
+        <pre class="ai-prompt-box">Tolong analisa file dan pesan WA dari bos saya ini.
+
+Aturan penting pengelompokan tugas:
+- JANGAN memecah sub-langkah teknis menjadi tugas terpisah.
+- Sesuaikan jumlah tugas dengan topik/poin inti dari atasan (jika ada 3 poin inti, buat 3 tugas; jika ada poin yang sangat berkaitan dan bisa dikerjakan sekaligus, boleh digabung; hanya pisah jika memang modul berbeda atau dikerjakan oleh orang berbeda).
+- Masukkan seluruh penjelasan problem, solusi, serta daftar langkah teknis yang harus dilakukan programmer ke dalam bagian DETAIL secara ringkas dan jelas.
+
+Gunakan format persis seperti di bawah ini agar bisa langsung saya import ke Task Manager:
 
 PROYEK: [Nama Proyek atau Umum]
-1. TUGAS: [Judul tugas singkat dan jelas]
-   DETAIL: [Penjelasan singkat problem &amp; solusinya dalam 1 kalimat/paragraf pendek]
+1. TUGAS: [Judul tugas utama yang singkat &amp; jelas]
+   DETAIL: [Ringkasan problem, solusi, dan poin teknis apa saja yang perlu dikerjakan dalam 1 paragraf padat]
    PRIORITAS: [urgent / sedang / biasa]
    ESTIMASI: [angka menit atau jam, contoh: 45 menit atau 2 jam]
-   CATATAN: [Catatan/kendala jika ada, atau -]</pre>
+   CATATAN: [Catatan/kendala/koordinasi jika ada, atau -]</pre>
       </div>
 
       <div style="padding:12px 14px;border-radius:8px;background:var(--bg-input);border:1px solid var(--line);">
