@@ -398,20 +398,23 @@ function generateTemplateWA() {
     const incUnscheduled = !!document.getElementById('wa-tl-include-unscheduled')?.checked;
     const today = todayStr();
     const items = [];
-    const unscheduled = [];
     db.proyek.forEach(p => {
       if (fProyek && p.id !== fProyek) return;
       p.tugas.forEach(t => {
         if (fPic && t.pic !== fPic) return;
-        if (t.mulai || t.deadline) items.push({ source: p.nama, t });
-        else if (t.status !== 'main') unscheduled.push({ source: p.nama, t });
+        if (t.mulai || t.deadline) {
+          items.push({ source: p.nama, t, unscheduled: false });
+        } else if (incUnscheduled && t.status !== 'main') {
+          items.push({ source: p.nama, t, unscheduled: true });
+        }
       });
     });
     if (!fProyek) {
       db.catatan.forEach(c => {
         if (fPic && c.pic !== fPic) return;
-        if (c.mulai || c.deadline) items.push({ source: 'Catatan', t: c });
-        else if (c.status !== 'main') unscheduled.push({ source: 'Catatan', t: c });
+        if (c.mulai || c.deadline) {
+          items.push({ source: 'Catatan', t: c, unscheduled: false });
+        }
       });
     }
 
@@ -420,40 +423,33 @@ function generateTemplateWA() {
       const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
       const prioLabel = getPrioLabel(x.t);
       const targetTxt = formatTargetText(x.t);
-      const s = x.t.mulai ? formatTglPendek(x.t.mulai) : '?';
-      const e = x.t.deadline ? formatTglPendek(x.t.deadline) : '?';
       let dlTag = '';
-      if (x.t.deadline && x.t.status !== 'main') {
-        const sisa = diffDays(today, x.t.deadline);
-        if (sisa < 0) dlTag = ` [TERLAMBAT ${Math.abs(sisa)}h]`;
-        else if (sisa === 0) dlTag = ' [DEADLINE HARI INI]';
-        else if (sisa === 1) dlTag = ' [BESOK]';
+      let jadwalTxt = '';
+      if (x.unscheduled) {
+        jadwalTxt = 'Belum dijadwalkan';
+      } else {
+        const s = x.t.mulai ? formatTglPendek(x.t.mulai) : '?';
+        const e = x.t.deadline ? formatTglPendek(x.t.deadline) : '?';
+        jadwalTxt = `${s} - ${e}`;
+        if (x.t.deadline && x.t.status !== 'main') {
+          const sisa = diffDays(today, x.t.deadline);
+          if (sisa < 0) dlTag = ` [TERLAMBAT ${Math.abs(sisa)}h]`;
+          else if (sisa === 0) dlTag = ' [DEADLINE HARI INI]';
+          else if (sisa === 1) dlTag = ' [BESOK]';
+        }
       }
-      let out = `${idx + 1}. ${x.t.teks}${dlTag}\n   PIC: ${pic} | Jadwal: ${s} - ${e} | Status: ${st}`;
+      let out = `${idx + 1}. ${x.t.teks}${dlTag}\n   PIC: ${pic} | Jadwal: ${jadwalTxt} | Status: ${st}`;
       if (incPrio) out += ` | Prioritas: ${prioLabel}`;
       if (incTarget && targetTxt) out += `\n   Target Selesai: ${targetTxt}`;
-      if (x.t.catatan) out += `\n   Catatan: ${x.t.catatan}`;
+      if (x.unscheduled) {
+        out += `\n   Alasan: ${getUnscheduledReason(x.t)}`;
+      } else if (x.t.catatan) {
+        out += `\n   Catatan: ${x.t.catatan}`;
+      }
       return out;
     };
 
-    const fmtUnscheduledSection = () => {
-      if (!incUnscheduled || !unscheduled.length) return '';
-      let sec = `\n*BELUM DIJADWALKAN / TANPA TANGGAL (${unscheduled.length})*\n`;
-      sec += unscheduled.map((x, idx) => {
-        const pic = getPicInfo(x.t.pic)?.nama || 'Belum ditugaskan';
-        const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
-        const prioLabel = getPrioLabel(x.t);
-        const targetTxt = formatTargetText(x.t);
-        let line = `${idx + 1}. [${x.source}] ${x.t.teks}\n   PIC: ${pic} | Status: ${st}`;
-        if (incPrio) line += ` | Prioritas: ${prioLabel}`;
-        if (incTarget && targetTxt) line += `\n   Target Selesai: ${targetTxt}`;
-        line += `\n   Alasan: ${getUnscheduledReason(x.t)}`;
-        return line;
-      }).join('\n');
-      return sec;
-    };
-
-    if (!items.length && (!incUnscheduled || !unscheduled.length)) {
+    if (!items.length) {
       text = 'Belum ada tugas terjadwal pada filter timeline saat ini.';
     } else if (gaya === 'atasan') {
       text = `*TIMELINE & JADWAL PER ANGGOTA TIM*\nUpdate: ${formatTanggal(today)}\n--------------------------------\n`;
@@ -469,12 +465,13 @@ function generateTemplateWA() {
           text += fmtLine(x, i) + `\n   Proyek: ${x.source}\n`;
         });
       });
-      text += fmtUnscheduledSection();
     } else if (gaya === 'ringkas') {
-      const sorted = [...items].sort((a, b) => (a.t.deadline || a.t.mulai).localeCompare(b.t.deadline || b.t.mulai));
+      const sorted = [...items].sort((a, b) => {
+        if (a.unscheduled !== b.unscheduled) return a.unscheduled ? 1 : -1;
+        return (a.t.deadline || a.t.mulai || '9999').localeCompare(b.t.deadline || b.t.mulai || '9999');
+      });
       text = `*JADWAL TIMELINE (URUT DEADLINE)*\nUpdate: ${formatTanggal(today)}\n\n`;
-      text += sorted.length ? sorted.map((x, i) => fmtLine(x, i)).join('\n') : '(Tidak ada tugas terjadwal)';
-      text += fmtUnscheduledSection() ? '\n' + fmtUnscheduledSection() : '';
+      text += sorted.map((x, i) => fmtLine(x, i)).join('\n');
     } else {
       text = `*TIMELINE & JADWAL TUGAS TIM IT*\nUpdate: ${formatTanggal(today)}\n--------------------------------\n`;
       const byProyek = {};
@@ -486,7 +483,6 @@ function generateTemplateWA() {
         text += `\n*${pNama}* (${byProyek[pNama].length} tugas)\n`;
         text += byProyek[pNama].map((x, i) => fmtLine(x, i)).join('\n') + '\n';
       });
-      text += fmtUnscheduledSection();
     }
   } else if (tipe === 'selesai_pic') {
     const picFilter = id1 || '';
@@ -497,17 +493,46 @@ function generateTemplateWA() {
     const labelPeriode = (dari || sampai)
       ? `${dari ? formatTglPendek(dari) : '...'} - ${sampai ? formatTglPendek(sampai) : '...'}`
       : 'Semua Waktu';
-    text = `*REKAP TUGAS SELESAI (${labelPic})*\nPeriode: ${labelPeriode}\nUpdate: ${formatTanggal(todayStr())}\nTotal: ${items.length} tugas\n--------------------------------\n\n`;
-    if (!items.length) {
-      text += '(Belum ada tugas selesai)';
+
+    if (gaya === 'ringkas') {
+      text = `*Tugas Selesai (${labelPic} — ${labelPeriode})*\nTotal: ${items.length} tugas\n\n`;
+      text += items.length
+        ? items.map((s, i) => `${i + 1}. ${s.teks} (${s.proyek || '-'} | ${getSelesaiPicName(s)} | ${formatTglPendek(s.tanggal)})`).join('\n')
+        : '(Belum ada tugas selesai)';
+    } else if (gaya === 'delegasi') {
+      text = picFilter && picFilter !== '__none'
+        ? `Halo *${labelPic}*, berikut rekap tugas yang sudah selesai dikerjakan:\n`
+        : `Halo tim, berikut rekap tugas yang sudah selesai dikerjakan:\n`;
+      text += `Periode: ${labelPeriode} | Total: ${items.length} tugas\n\n`;
+      if (!items.length) {
+        text += '(Belum ada tugas selesai)';
+      } else {
+        items.forEach((s, i) => {
+          const pic = getSelesaiPicName(s);
+          text += `${i + 1}. *${s.teks}*\n`;
+          text += `   Proyek: ${s.proyek || '-'} | PIC: ${pic} | Selesai: ${formatTglPendek(s.tanggal)}\n`;
+          if (s.detail) text += `   Detail: ${s.detail.replace(/\n+/g, '; ')}\n`;
+          if (s.catatan) text += `   Catatan: ${s.catatan}\n`;
+        });
+        text += `\nTerima kasih atas kerja samanya!`;
+      }
     } else {
-      items.forEach((s, i) => {
-        const pic = getSelesaiPicName(s);
-        text += `${i + 1}. ${s.teks}\n`;
-        text += `   Proyek: ${s.proyek || '-'} | PIC: ${pic} | Selesai: ${formatTglPendek(s.tanggal)}\n`;
-        if (s.detail) text += `   Detail: ${s.detail.replace(/\n+/g, '; ')}\n`;
-        if (s.catatan) text += `   Catatan: ${s.catatan}\n`;
-      });
+      const withDl = items.filter(s => s.deadline);
+      const onTime = withDl.filter(s => s.tanggal <= s.deadline).length;
+      const pct = withDl.length ? `${Math.round((onTime / withDl.length) * 100)}%` : '-';
+      text = `*LAPORAN TUGAS SELESAI (${labelPic})*\nPeriode : ${labelPeriode}\nUpdate  : ${formatTanggal(todayStr())}\nTotal   : ${items.length} tugas (Tepat waktu: ${pct})\n--------------------------------\n\n`;
+      if (!items.length) {
+        text += '(Belum ada tugas selesai)';
+      } else {
+        items.forEach((s, i) => {
+          const pic = getSelesaiPicName(s);
+          const dlTag = s.deadline ? (s.tanggal <= s.deadline ? ' [Tepat Waktu]' : ' [Lewat Deadline]') : '';
+          text += `${i + 1}. ${s.teks}${dlTag}\n`;
+          text += `   Proyek: ${s.proyek || '-'} | PIC: ${pic} | Selesai: ${formatTglPendek(s.tanggal)}\n`;
+          if (s.detail) text += `   Detail: ${s.detail.replace(/\n+/g, '; ')}\n`;
+          if (s.catatan) text += `   Catatan: ${s.catatan}\n`;
+        });
+      }
     }
   }
 
