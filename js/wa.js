@@ -248,10 +248,24 @@ function tutupModalWA() {
   waContext = null;
 }
 
+function getPrioLabel(item) {
+  return PRIORITY_LIST.find(p => p.key === ((item && item.prioritas) || 'biasa'))?.label || 'Biasa';
+}
+
+function getUnscheduledReason(t) {
+  if (!t) return 'Tanggal mulai & deadline belum diisi (kosong)';
+  if (t.menunggu) return `Menunggu konfirmasi (${t.menunggu})`;
+  if (t.status === 'blocked' && t.catatan) return `Blocked (${t.catatan})`;
+  if (t.catatan) return t.catatan;
+  if (!t.pic) return 'Belum ada PIC & tanggal belum diisi (kosong)';
+  return 'Tanggal mulai & deadline belum diisi (kosong)';
+}
+
 function formatItemWAText(item, gaya, proyekNama, nomorPrefix) {
   const pic = getPicInfo(item.pic)?.nama || '';
   const statusLabel = STATUS_LIST.find(s => s.key === item.status)?.label || item.status || 'To-Do';
-  const prioLabel = (item.prioritas || 'biasa').toUpperCase();
+  const prioLabel = getPrioLabel(item);
+  const targetTxt = formatTargetText(item);
   const jadwal = (item.mulai || item.deadline)
     ? `${item.mulai ? formatTglPendek(item.mulai) : '?'} → ${item.deadline ? formatTglPendek(item.deadline) : '?'}`
     : '';
@@ -261,7 +275,9 @@ function formatItemWAText(item, gaya, proyekNama, nomorPrefix) {
     const meta = [];
     if (pic) meta.push(`PIC: ${pic}`);
     meta.push(statusLabel);
+    meta.push(`Prioritas: ${prioLabel}`);
     if (jadwal) meta.push(`Jadwal: ${jadwal}`);
+    if (targetTxt) meta.push(`Target: ${targetTxt}`);
     if (meta.length) line += ` (${meta.join(' | ')})`;
     if (item.detail) line += `\n   Detail: ${item.detail.replace(/\n+/g, '; ')}`;
     if (item.catatan) line += `\n   Catatan: ${item.catatan}`;
@@ -275,6 +291,7 @@ function formatItemWAText(item, gaya, proyekNama, nomorPrefix) {
   if (pic) lines.push(`*PIC:* ${pic}`);
   lines.push(`*Status:* ${statusLabel} | *Prioritas:* ${prioLabel}`);
   if (jadwal) lines.push(`*Timeline:* ${jadwal}`);
+  if (targetTxt) lines.push(`*Target Selesai:* ${targetTxt}`);
   if (item.detail) lines.push(`*Detail:* ${item.detail.replace(/\n+/g, '; ')}`);
   if (item.catatan) lines.push(`*Catatan/Kendala:* ${item.catatan}`);
   return lines.join('\n');
@@ -378,26 +395,30 @@ function generateTemplateWA() {
     const fProyek = document.getElementById('tl-filter-proyek')?.value || '';
     const incTarget = !!document.getElementById('wa-tl-include-target')?.checked;
     const incPrio = !!document.getElementById('wa-tl-include-prio')?.checked;
+    const incUnscheduled = !!document.getElementById('wa-tl-include-unscheduled')?.checked;
     const today = todayStr();
     const items = [];
+    const unscheduled = [];
     db.proyek.forEach(p => {
       if (fProyek && p.id !== fProyek) return;
       p.tugas.forEach(t => {
         if (fPic && t.pic !== fPic) return;
         if (t.mulai || t.deadline) items.push({ source: p.nama, t });
+        else if (t.status !== 'main') unscheduled.push({ source: p.nama, t });
       });
     });
     if (!fProyek) {
       db.catatan.forEach(c => {
         if (fPic && c.pic !== fPic) return;
         if (c.mulai || c.deadline) items.push({ source: 'Catatan', t: c });
+        else if (c.status !== 'main') unscheduled.push({ source: 'Catatan', t: c });
       });
     }
 
     const fmtLine = (x, idx) => {
       const pic = getPicInfo(x.t.pic)?.nama || 'Belum ditugaskan';
       const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
-      const prioLabel = PRIORITY_LIST.find(p => p.key === (x.t.prioritas || 'biasa'))?.label || 'Biasa';
+      const prioLabel = getPrioLabel(x.t);
       const targetTxt = formatTargetText(x.t);
       const s = x.t.mulai ? formatTglPendek(x.t.mulai) : '?';
       const e = x.t.deadline ? formatTglPendek(x.t.deadline) : '?';
@@ -415,7 +436,24 @@ function generateTemplateWA() {
       return out;
     };
 
-    if (!items.length) {
+    const fmtUnscheduledSection = () => {
+      if (!incUnscheduled || !unscheduled.length) return '';
+      let sec = `\n*BELUM DIJADWALKAN / TANPA TANGGAL (${unscheduled.length})*\n`;
+      sec += unscheduled.map((x, idx) => {
+        const pic = getPicInfo(x.t.pic)?.nama || 'Belum ditugaskan';
+        const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
+        const prioLabel = getPrioLabel(x.t);
+        const targetTxt = formatTargetText(x.t);
+        let line = `${idx + 1}. [${x.source}] ${x.t.teks}\n   PIC: ${pic} | Status: ${st}`;
+        if (incPrio) line += ` | Prioritas: ${prioLabel}`;
+        if (incTarget && targetTxt) line += `\n   Target Selesai: ${targetTxt}`;
+        line += `\n   Alasan: ${getUnscheduledReason(x.t)}`;
+        return line;
+      }).join('\n');
+      return sec;
+    };
+
+    if (!items.length && (!incUnscheduled || !unscheduled.length)) {
       text = 'Belum ada tugas terjadwal pada filter timeline saat ini.';
     } else if (gaya === 'atasan') {
       text = `*TIMELINE & JADWAL PER ANGGOTA TIM*\nUpdate: ${formatTanggal(today)}\n--------------------------------\n`;
@@ -431,10 +469,12 @@ function generateTemplateWA() {
           text += fmtLine(x, i) + `\n   Proyek: ${x.source}\n`;
         });
       });
+      text += fmtUnscheduledSection();
     } else if (gaya === 'ringkas') {
       const sorted = [...items].sort((a, b) => (a.t.deadline || a.t.mulai).localeCompare(b.t.deadline || b.t.mulai));
       text = `*JADWAL TIMELINE (URUT DEADLINE)*\nUpdate: ${formatTanggal(today)}\n\n`;
-      text += sorted.map((x, i) => fmtLine(x, i)).join('\n');
+      text += sorted.length ? sorted.map((x, i) => fmtLine(x, i)).join('\n') : '(Tidak ada tugas terjadwal)';
+      text += fmtUnscheduledSection() ? '\n' + fmtUnscheduledSection() : '';
     } else {
       text = `*TIMELINE & JADWAL TUGAS TIM IT*\nUpdate: ${formatTanggal(today)}\n--------------------------------\n`;
       const byProyek = {};
@@ -446,6 +486,7 @@ function generateTemplateWA() {
         text += `\n*${pNama}* (${byProyek[pNama].length} tugas)\n`;
         text += byProyek[pNama].map((x, i) => fmtLine(x, i)).join('\n') + '\n';
       });
+      text += fmtUnscheduledSection();
     }
   } else if (tipe === 'selesai_pic') {
     const picFilter = id1 || '';
@@ -516,11 +557,14 @@ function buildUtamaFollowupText(picFilter) {
       : `\n*Belum Ditugaskan* (perlu PIC):\n`;
     list.forEach((x, idx) => {
       const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
+      const prioLabel = getPrioLabel(x.t);
+      const targetTxt = formatTargetText(x.t);
       let tag = '';
       if (x.sisa !== null && x.sisa < 0) tag = ` [TERLAMBAT ${Math.abs(x.sisa)}h]`;
       else if (x.sisa === 0) tag = ' [DEADLINE HARI INI]';
       const dl = x.t.deadline ? ` | DL: ${formatTglPendek(x.t.deadline)}` : '';
-      out += `${idx + 1}. [${x.pNama}] ${x.t.teks}${tag}\n   Status: ${st}${dl}\n`;
+      out += `${idx + 1}. [${x.pNama}] ${x.t.teks}${tag}\n   Status: ${st} | Prioritas: ${prioLabel}${dl}\n`;
+      if (targetTxt) out += `   Target Selesai: ${targetTxt}\n`;
       if (x.t.menunggu) out += `   Menunggu: ${x.t.menunggu}\n`;
       if (x.t.catatan) out += `   Catatan: ${x.t.catatan}\n`;
     });
@@ -551,8 +595,11 @@ function buildUtamaPerPicDetailText(picFilter, useStrike) {
     out += `\n*${m ? m.nama : 'Belum Ditugaskan'}* (${list.length} tugas)\n`;
     list.forEach((x, idx) => {
       const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
+      const prioLabel = getPrioLabel(x.t);
+      const targetTxt = formatTargetText(x.t);
       const dl = x.t.deadline ? ` | DL: ${formatTglPendek(x.t.deadline)}` : '';
-      out += `${idx + 1}. [${x.pNama}] ${x.t.teks} (${st}${dl})\n`;
+      out += `${idx + 1}. [${x.pNama}] ${x.t.teks} (${st} | Prioritas: ${prioLabel}${dl})\n`;
+      if (targetTxt) out += `   Target Selesai: ${targetTxt}\n`;
       if (x.t.catatan) out += `   Catatan: ${x.t.catatan}\n`;
     });
   });

@@ -293,6 +293,8 @@ function buildLaporanWAText() {
       perProyek[pNama].forEach((t, i) => {
         const pic = getPicInfo(t.pic)?.nama || 'Belum ditugaskan';
         const st = STATUS_LIST.find(s => s.key === t.status)?.label || t.status;
+        const prioLabel = PRIORITY_LIST.find(p => p.key === (t.prioritas || 'biasa'))?.label || 'Biasa';
+        const targetTxt = formatTargetText(t);
         const tl = (t.mulai || t.deadline)
           ? ` | Jadwal: ${t.mulai ? formatTglPendek(t.mulai) : '?'} - ${t.deadline ? formatTglPendek(t.deadline) : '?'}`
           : '';
@@ -300,7 +302,8 @@ function buildLaporanWAText() {
           ? ' [TERLAMBAT]'
           : '';
         text += `${i + 1}. ${t.teks}${telatTag}\n`;
-        text += `   PIC: ${pic} | Status: ${st}${tl}\n`;
+        text += `   PIC: ${pic} | Status: ${st} | Prioritas: ${prioLabel}${tl}\n`;
+        if (targetTxt) text += `   Target Selesai: ${targetTxt}\n`;
         if (t.detail) text += `   Detail: ${t.detail.replace(/\n+/g, '; ')}\n`;
         if (t.catatan) text += `   Catatan: ${t.catatan}\n`;
       });
