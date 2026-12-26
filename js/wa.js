@@ -270,9 +270,15 @@ function formatItemWAText(item, gaya, proyekNama, nomorPrefix) {
     ? `${item.mulai ? formatTglPendek(item.mulai) : '?'} → ${item.deadline ? formatTglPendek(item.deadline) : '?'}`
     : '';
 
+  const targetProy = (item.kategori === 'plan' && item.targetProyekId)
+    ? (db.proyek.find(p => p.id === item.targetProyekId)?.nama || '')
+    : '';
+  const effProyek = proyekNama || targetProy;
+
   if (gaya === 'ringkas') {
     let line = `${nomorPrefix || '•'} ${item.teks}`;
     const meta = [];
+    if (effProyek && !proyekNama) meta.push(`Proyek: ${effProyek}`);
     if (pic) meta.push(`PIC: ${pic}`);
     meta.push(statusLabel);
     meta.push(`Prioritas: ${prioLabel}`);
@@ -287,7 +293,7 @@ function formatItemWAText(item, gaya, proyekNama, nomorPrefix) {
   let lines = [];
   if (nomorPrefix) lines.push(`${nomorPrefix} *${item.teks}*`);
   else lines.push(`*Tugas:* ${item.teks}`);
-  if (proyekNama && !nomorPrefix) lines.push(`*Proyek:* ${proyekNama}`);
+  if (effProyek && (!nomorPrefix || !proyekNama)) lines.push(`*Proyek:* ${effProyek}`);
   if (pic) lines.push(`*PIC:* ${pic}`);
   lines.push(`*Status:* ${statusLabel} | *Prioritas:* ${prioLabel}`);
   if (jadwal) lines.push(`*Timeline:* ${jadwal}`);
@@ -373,22 +379,25 @@ function generateTemplateWA() {
     }
   } else if (tipe === 'semua_catatan') {
     const list = getCatatanFiltered();
-    const labelTab = catatanSubTab === 'spv' ? 'Catatan SPV' : 'Catatan Umum';
+    const labelTab = catatanSubTab === 'plan'
+      ? 'Rencana Tugas Selanjutnya (Plan / Next Task)'
+      : (catatanSubTab === 'spv' ? 'Catatan SPV' : 'Catatan Umum');
+    const emptyLabel = catatanSubTab === 'plan' ? '(Belum ada plan)' : '(Belum ada catatan)';
     if (gaya === 'delegasi') {
-      text += `*Daftar ${labelTab} IT*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
+      text += `*Daftar ${labelTab}*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
       text += list.length
         ? list.map((c, i) => formatItemWAText(c, gaya, '', `${i + 1}.`)).join('\n\n')
-        : '(Belum ada catatan)';
+        : emptyLabel;
     } else if (gaya === 'atasan') {
-      text += `*Rekap ${labelTab} IT*\nTanggal: ${formatTanggal(todayStr())}\nTotal: ${list.length}\n\n`;
+      text += `*Rekap ${labelTab}*\nTanggal: ${formatTanggal(todayStr())}\nTotal: ${list.length}\n\n`;
       text += list.length
         ? list.map((c, i) => formatItemWAText(c, gaya, '', `${i + 1}.`)).join('\n\n')
-        : '(Belum ada catatan)';
+        : emptyLabel;
     } else {
       text += `*Daftar ${labelTab}*\n`;
       text += list.length
         ? list.map((c, i) => formatItemWAText(c, 'ringkas', '', `${i + 1}.`)).join('\n')
-        : '(Belum ada catatan)';
+        : emptyLabel;
     }
   } else if (tipe === 'timeline') {
     const fPic = document.getElementById('tl-filter-pic')?.value || '';

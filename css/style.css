@@ -1639,6 +1639,9 @@
       justify-content: center;
       text-align: center;
     }
+    .subtab:nth-child(3) {
+      grid-column: 1 / -1;
+    }
 
     /* Workload pills */
     .workload-bar {
@@ -1756,6 +1759,11 @@
       display: grid !important;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+    }
+    #panel-catatan > div:nth-child(4) select {
+      grid-column: 1 / -1;
+      width: 100% !important;
+      min-height: 38px;
     }
     #panel-catatan > div:nth-child(4) button {
       width: 100%;
@@ -2309,6 +2317,15 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+  }
+  .workload-pill.plan-alert {
+    border-color: var(--amber-line);
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .workload-pill.plan-alert:hover {
+    border-color: var(--amber);
+    color: var(--t1);
   }
 
   @media print {

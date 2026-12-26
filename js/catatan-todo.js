@@ -1,25 +1,17 @@
 // ============================================================
-// TAB 2: CATATAN (UMUM & SPV)
+// TAB 2: CATATAN (UMUM, SPV & PLAN / NEXT TASK)
 // ============================================================
 const CATATAN_TAB_KEY = 'task_manager_it_catatan_tab';
 let catatanSubTab = 'umum';
 try {
   const savedCt = localStorage.getItem(CATATAN_TAB_KEY);
-  if (savedCt === 'umum' || savedCt === 'spv') catatanSubTab = savedCt;
+  if (savedCt === 'umum' || savedCt === 'spv' || savedCt === 'plan') catatanSubTab = savedCt;
 } catch (e) {}
 
 function setCatatanSubTab(tab) {
-  catatanSubTab = tab === 'spv' ? 'spv' : 'umum';
+  catatanSubTab = (tab === 'spv' || tab === 'plan') ? tab : 'umum';
   try { localStorage.setItem(CATATAN_TAB_KEY, catatanSubTab); } catch (e) {}
-  document.querySelectorAll('.subtab[data-catatan-tab]').forEach(el => {
-    el.classList.toggle('active', el.dataset.catatanTab === catatanSubTab);
-  });
-  const inp = document.getElementById('catatan-input');
-  if (inp) {
-    inp.placeholder = catatanSubTab === 'spv'
-      ? 'Tulis catatan khusus SPV di sini...'
-      : 'Tulis catatan tugas baru di sini...';
-  }
+  updateCatatanSubTabUI();
   renderCatatan();
   updateSearchInfo();
 }
@@ -30,21 +22,46 @@ function updateCatatanSubTabUI() {
   });
   const umumCount = db.catatan.filter(c => (c.kategori || 'umum') === 'umum').length;
   const spvCount = db.catatan.filter(c => c.kategori === 'spv').length;
+  const planCount = db.catatan.filter(c => c.kategori === 'plan').length;
   const bU = document.getElementById('subtab-badge-umum');
   const bS = document.getElementById('subtab-badge-spv');
+  const bP = document.getElementById('subtab-badge-plan');
   if (bU) bU.textContent = umumCount;
   if (bS) bS.textContent = spvCount;
+  if (bP) bP.textContent = planCount;
+
+  const inp = document.getElementById('catatan-input');
+  if (inp) {
+    if (catatanSubTab === 'plan') {
+      inp.placeholder = 'Tulis rencana tugas selanjutnya (Plan / Next Task) saat tugas aktif mulai habis...';
+    } else if (catatanSubTab === 'spv') {
+      inp.placeholder = 'Tulis catatan khusus SPV di sini...';
+    } else {
+      inp.placeholder = 'Tulis catatan tugas baru di sini...';
+    }
+  }
+  const planProySel = document.getElementById('catatan-plan-proyek');
+  if (planProySel) planProySel.style.display = catatanSubTab === 'plan' ? '' : 'none';
+  const btnAdd = document.getElementById('btn-tambah-catatan');
+  if (btnAdd) btnAdd.textContent = catatanSubTab === 'plan' ? 'Tambah Plan' : 'Tambah Catatan';
+  const btnWa = document.getElementById('btn-wa-catatan');
+  if (btnWa) btnWa.textContent = catatanSubTab === 'plan' ? 'Kirim Plan ke WA' : 'Kirim Daftar Catatan ke WA';
 }
 
 function tambahCatatan() {
   const ta = document.getElementById('catatan-input');
   const teks = ta.value.trim();
-  if (!teks) return alert('Tulis catatan dulu!');
+  if (!teks) return alert(catatanSubTab === 'plan' ? 'Tulis rencana tugas dulu!' : 'Tulis catatan dulu!');
+  const targetProyekId = catatanSubTab === 'plan'
+    ? (document.getElementById('catatan-plan-proyek')?.value || '')
+    : '';
   db.catatan.push({
     id: uid(), teks, dibuat: todayStr(),
     status: 'todo', infoGrup: false,
     prioritas: 'biasa',
     pic: '', mulai: '', deadline: '', catatan: '', detail: '',
+    menunggu: '', menungguSejak: '',
+    targetProyekId,
     kategori: catatanSubTab
   });
   ta.value = '';
@@ -60,18 +77,9 @@ function hapusCatatan(id) {
   renderAll();
 }
 
-function pindahCatatanKeProyek(catatanId) {
-  const c = db.catatan.find(x => x.id === catatanId);
-  if (!c) return;
-  if (!db.proyek.length) return alert('Belum ada proyek. Buat proyek dulu di tab Tugas Utama.');
-  const daftar = db.proyek.map((p, i) => `${i+1}. ${p.nama}`).join('\n');
-  const pilih = prompt(`Pindah ke proyek mana?\n\n${daftar}\n\nKetik nomor:`, '1');
-  if (!pilih) return;
-  const idx = parseInt(pilih) - 1;
-  if (isNaN(idx) || !db.proyek[idx]) return alert('Nomor tidak valid.');
-
+function pindahkanCatatanObjekKeProyek(c, proyekObj) {
   const newTugasId = uid();
-  db.proyek[idx].tugas.push({
+  proyekObj.tugas.push({
     id: newTugasId,
     teks: c.teks,
     status: c.status || 'todo',
@@ -85,23 +93,50 @@ function pindahCatatanKeProyek(catatanId) {
     targetSatuan: c.targetSatuan === 'jam' ? 'jam' : 'menit',
     targetJam: c.targetJam || '',
     catatan: c.catatan || '',
-    detail: c.detail || ''
+    detail: c.detail || '',
+    menunggu: c.menunggu || '',
+    menungguSejak: c.menungguSejak || ''
   });
 
-  // Update referensi di todo dari 'catatan|<id>' ke 'proyek|<proyekId>|<tugasId>'
-  const oldRef = `catatan|${catatanId}`;
-  const newRef = `proyek|${db.proyek[idx].id}|${newTugasId}`;
+  const oldRef = `catatan|${c.id}`;
+  const newRef = `proyek|${proyekObj.id}|${newTugasId}`;
   db.todo.forEach(t => { if (t.refId === oldRef) t.refId = newRef; });
 
-  db.catatan = db.catatan.filter(x => x.id !== catatanId);
+  db.catatan = db.catatan.filter(x => x.id !== c.id);
   renderAll();
-  alert('✅ Dipindah ke proyek: ' + db.proyek[idx].nama);
+  alert('✅ Dipindah ke proyek: ' + proyekObj.nama);
+}
+
+function pindahCatatanKeProyek(catatanId) {
+  const c = db.catatan.find(x => x.id === catatanId);
+  if (!c) return;
+  if (!db.proyek.length) return alert('Belum ada proyek. Buat proyek dulu di tab Tugas Utama.');
+  const daftar = db.proyek.map((p, i) => `${i+1}. ${p.nama}`).join('\n');
+  const pilih = prompt(`Pindah ke proyek mana?\n\n${daftar}\n\nKetik nomor:`, '1');
+  if (!pilih) return;
+  const idx = parseInt(pilih) - 1;
+  if (isNaN(idx) || !db.proyek[idx]) return alert('Nomor tidak valid.');
+  pindahkanCatatanObjekKeProyek(c, db.proyek[idx]);
+}
+
+function aktifkanPlanKeProyek(catatanId) {
+  const c = db.catatan.find(x => x.id === catatanId);
+  if (!c) return;
+  if (c.targetProyekId) {
+    const targetP = db.proyek.find(p => p.id === c.targetProyekId);
+    if (targetP) {
+      if (!confirm(`Aktifkan plan "${c.teks}" ke proyek "${targetP.nama}"?`)) return;
+      pindahkanCatatanObjekKeProyek(c, targetP);
+      return;
+    }
+  }
+  pindahCatatanKeProyek(catatanId);
 }
 
 function pindahKategoriCatatan(catatanId, targetKategori) {
   const c = db.catatan.find(x => x.id === catatanId);
   if (!c) return;
-  c.kategori = targetKategori === 'spv' ? 'spv' : 'umum';
+  c.kategori = (targetKategori === 'spv' || targetKategori === 'plan') ? targetKategori : 'umum';
   renderAll();
 }
 
@@ -137,7 +172,10 @@ function renderCatatan() {
   const box = document.getElementById('list-catatan');
   const listByTab = db.catatan.filter(c => (c.kategori || 'umum') === catatanSubTab);
   if (!listByTab.length) {
-    box.innerHTML = `<div class="empty">Belum ada ${catatanSubTab === 'spv' ? 'catatan SPV' : 'catatan umum'}.</div>`;
+    const emptyMsg = catatanSubTab === 'plan'
+      ? 'Belum ada Plan / Next Task. Siapkan rencana tugas berikutnya di sini.'
+      : (catatanSubTab === 'spv' ? 'Belum ada catatan SPV.' : 'Belum ada catatan umum.');
+    box.innerHTML = `<div class="empty">${emptyMsg}</div>`;
     return;
   }
 
@@ -161,6 +199,24 @@ function renderCatatan() {
     const noteHtml = c.catatan
       ? `<div class="task-note" onclick="bukaModalAtur('${refId}')" title="Klik untuk atur">${highlight(c.catatan, q)}</div>`
       : '';
+    const targetProyekNama = (c.kategori === 'plan' && c.targetProyekId)
+      ? (db.proyek.find(p => p.id === c.targetProyekId)?.nama || '')
+      : '';
+    const targetProyekBadge = targetProyekNama
+      ? `<span class="badge blue">Target Proyek: ${esc(targetProyekNama)}</span>`
+      : '';
+    const actionBtns = c.kategori === 'plan'
+      ? `<button class="primary small" onclick="aktifkanPlanKeProyek('${c.id}')" title="Masukkan ke Tugas Utama sebagai tugas aktif">Aktifkan ke Tugas Utama</button>
+         <button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','spv')">Ke SPV</button>
+         <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
+         <button class="danger small" onclick="hapusCatatan('${c.id}')">Hapus</button>`
+      : `<button class="primary small" onclick="pindahCatatanKeProyek('${c.id}')">Ke Proyek</button>
+         ${catatanSubTab === 'spv'
+           ? `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','umum')">Ke Umum</button>`
+           : `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','spv')">Ke SPV</button>`}
+         <button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','plan')">Ke Plan</button>
+         <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
+         <button class="success small" onclick="arsipkanSelesai('${refId}')">Selesai</button>`;
     return `
       <div class="task draggable-task ${prioClass}"
         data-catatan-id="${c.id}"
@@ -173,6 +229,7 @@ function renderCatatan() {
         <div class="text">
           <div class="title-line">
             <span class="editable edit-input-sm" onclick="editTeksCatatan('${c.id}')" title="Klik untuk edit">${highlight(c.teks, q)}</span>
+            ${targetProyekBadge}
             ${STATUS_BADGE[c.status] || ''}
             ${renderPicBadge(c.pic)}
             ${renderDeadlineBadge(c)}
@@ -183,12 +240,7 @@ function renderCatatan() {
           ${noteHtml}
         </div>
         <div class="actions">
-          <button class="primary small" onclick="pindahCatatanKeProyek('${c.id}')">Ke Proyek</button>
-          ${catatanSubTab === 'spv'
-            ? `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','umum')">Ke Umum</button>`
-            : `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','spv')">Ke SPV</button>`}
-          <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
-          <button class="success small" onclick="arsipkanSelesai('${refId}')">Selesai</button>
+          ${actionBtns}
         </div>
       </div>
     `;

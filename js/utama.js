@@ -752,6 +752,19 @@ function refreshFilterDropdowns() {
       Array.from(names).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     selPic.value = cur;
   }
+  const planProySel = document.getElementById('catatan-plan-proyek');
+  if (planProySel) {
+    const cur = planProySel.value;
+    planProySel.innerHTML = '<option value="">Target Proyek (Opsional)</option>' +
+      db.proyek.map(p => `<option value="${p.id}">${esc(p.nama)}</option>`).join('');
+    planProySel.value = cur;
+  }
+}
+
+function bukaPlanNextTask() {
+  aktifkanTab('catatan');
+  simpanTabAktif('catatan');
+  setCatatanSubTab('plan');
 }
 
 function renderWorkloadBar() {
@@ -761,6 +774,8 @@ function renderWorkloadBar() {
   db.proyek.forEach(p => p.tugas.forEach(t => allTasks.push(t)));
   const totalAll = allTasks.length;
   const unassigned = allTasks.filter(t => !t.pic).length;
+  const planCount = db.catatan.filter(c => c.kategori === 'plan').length;
+  const lowMembers = db.tim.filter(m => allTasks.filter(t => t.pic === m.id && t.status !== 'main').length <= 1);
 
   let html = `<button type="button" class="workload-pill ${filterUtama.pic===''?'active':''}" onclick="setFilterPicQuick('')">Semua (${totalAll})</button>`;
   html += db.tim.map(m => {
@@ -774,6 +789,12 @@ function renderWorkloadBar() {
   }).join('');
   if (unassigned > 0) {
     html += `<button type="button" class="workload-pill ${filterUtama.pic==='__none'?'active':''}" onclick="setFilterPicQuick('__none')">Belum Ditugaskan (${unassigned})</button>`;
+  }
+  if (planCount > 0 || lowMembers.length > 0) {
+    const alertTxt = lowMembers.length
+      ? `Plan Next Task (${planCount}) • ${lowMembers.length} PIC tugas menipis`
+      : `Plan Next Task (${planCount})`;
+    html += `<button type="button" class="workload-pill ${lowMembers.length ? 'plan-alert' : ''}" onclick="bukaPlanNextTask()" title="Lihat atau siapkan rencana tugas berikutnya">${alertTxt}</button>`;
   }
   bar.innerHTML = html;
 }
@@ -1101,6 +1122,22 @@ function toggleFilterUtama() {
 
 let aturRefId = null;
 
+function onAturKategoriChange() {
+  const katSel = document.getElementById('atur-kategori');
+  const proyekWrap = document.getElementById('atur-proyek-wrap');
+  const proyekSel = document.getElementById('atur-proyek');
+  if (!katSel || !proyekWrap || !proyekSel) return;
+  if (katSel.value === 'plan' && db.proyek.length) {
+    const cur = proyekSel.value;
+    proyekSel.innerHTML = '<option value="">— Target Proyek (Opsional) —</option>' +
+      db.proyek.map(p => `<option value="${p.id}">${esc(p.nama)}</option>`).join('');
+    proyekSel.value = cur;
+    proyekWrap.style.display = '';
+  } else {
+    proyekWrap.style.display = 'none';
+  }
+}
+
 function bukaModalAtur(refId) {
   const found = findTask(refId);
   if (!found) return;
@@ -1113,19 +1150,23 @@ function bukaModalAtur(refId) {
   statusWrap.style.display = found.tipe === 'proyek' ? '' : 'none';
   const proyekWrap = document.getElementById('atur-proyek-wrap');
   const proyekSel = document.getElementById('atur-proyek');
-  if (proyekWrap && proyekSel) {
-    if (found.tipe === 'proyek' && db.proyek.length > 1) {
-      proyekSel.innerHTML = db.proyek.map(p => `<option value="${p.id}" ${p.id===found.proyekId?'selected':''}>${esc(p.nama)}</option>`).join('');
-      proyekWrap.style.display = '';
-    } else {
-      proyekWrap.style.display = 'none';
-    }
-  }
   const katWrap = document.getElementById('atur-kategori-wrap');
   const katSel = document.getElementById('atur-kategori');
   if (katWrap && katSel) {
     katWrap.style.display = found.tipe === 'catatan' ? '' : 'none';
-    katSel.value = t.kategori === 'spv' ? 'spv' : 'umum';
+    katSel.value = (t.kategori === 'spv' || t.kategori === 'plan') ? t.kategori : 'umum';
+  }
+  if (proyekWrap && proyekSel) {
+    if (found.tipe === 'proyek' && db.proyek.length > 1) {
+      proyekSel.innerHTML = db.proyek.map(p => `<option value="${p.id}" ${p.id===found.proyekId?'selected':''}>${esc(p.nama)}</option>`).join('');
+      proyekWrap.style.display = '';
+    } else if (found.tipe === 'catatan' && t.kategori === 'plan' && db.proyek.length) {
+      proyekSel.innerHTML = '<option value="">— Target Proyek (Opsional) —</option>' +
+        db.proyek.map(p => `<option value="${p.id}" ${p.id===t.targetProyekId?'selected':''}>${esc(p.nama)}</option>`).join('');
+      proyekWrap.style.display = '';
+    } else {
+      proyekWrap.style.display = 'none';
+    }
   }
   document.getElementById('atur-prio').innerHTML = opsiPrioritas(t.prioritas || 'biasa');
   document.getElementById('atur-pic').innerHTML = opsiPic(t.pic || '');
@@ -1163,7 +1204,11 @@ function simpanModalAtur() {
     }
   } else if (found.tipe === 'catatan') {
     const katSel = document.getElementById('atur-kategori');
-    if (katSel) found.task.kategori = katSel.value === 'spv' ? 'spv' : 'umum';
+    if (katSel) {
+      found.task.kategori = (katSel.value === 'spv' || katSel.value === 'plan') ? katSel.value : 'umum';
+    }
+    const proyekSel = document.getElementById('atur-proyek');
+    found.task.targetProyekId = (found.task.kategori === 'plan' && proyekSel) ? (proyekSel.value || '') : '';
   }
   found.task.prioritas = document.getElementById('atur-prio').value;
   found.task.pic = document.getElementById('atur-pic').value;
@@ -1309,7 +1354,8 @@ function duplikatDariModalAtur() {
     const p = db.proyek.find(x => x.id === found.proyekId);
     if (p) p.tugas.push(copy);
   } else if (found.tipe === 'catatan') {
-    copy.kategori = src.kategori === 'spv' ? 'spv' : 'umum';
+    copy.kategori = (src.kategori === 'spv' || src.kategori === 'plan') ? src.kategori : 'umum';
+    copy.targetProyekId = src.targetProyekId || '';
     db.catatan.push(copy);
   }
   tutupModalAtur();

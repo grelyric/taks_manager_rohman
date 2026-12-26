@@ -474,6 +474,9 @@
       <button type="button" class="subtab" data-catatan-tab="spv" onclick="setCatatanSubTab('spv')" style="height:34px;">
         Catatan SPV <span class="subtab-badge" id="subtab-badge-spv">8</span>
       </button>
+      <button type="button" class="subtab" data-catatan-tab="plan" onclick="setCatatanSubTab('plan')" style="height:34px;">
+        Plan / Next Task <span class="subtab-badge" id="subtab-badge-plan">0</span>
+      </button>
     </div>
     <div class="filter-bar" style="margin-bottom:0;">
       <input type="date" id="catatan-dari" onchange="renderCatatan(); updateSearchInfo();" title="Dari Tanggal">
@@ -483,8 +486,9 @@
   </div>
   <textarea id="catatan-input" placeholder="Tulis catatan tugas baru di sini..."></textarea>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-    <button class="primary" onclick="tambahCatatan()">Tambah Catatan</button>
-    <button class="success" onclick="bukaTemplateWA('semua_catatan')" title="Siapkan template WhatsApp untuk semua catatan">Kirim Daftar Catatan ke WA</button>
+    <select id="catatan-plan-proyek" style="display:none;width:auto;min-width:190px;margin:0;height:36px;padding:0 10px;"></select>
+    <button class="primary" id="btn-tambah-catatan" onclick="tambahCatatan()">Tambah Catatan</button>
+    <button class="success" id="btn-wa-catatan" onclick="bukaTemplateWA('semua_catatan')" title="Siapkan template WhatsApp untuk daftar ini">Kirim Daftar Catatan ke WA</button>
   </div>
   <div class="search-wrap" id="search-wrap-catatan" style="margin-top:12px;">
     
@@ -2825,9 +2829,10 @@
       </div>
       <div class="form-field" id="atur-kategori-wrap" style="display:none;">
         <label>Kategori Catatan</label>
-        <select id="atur-kategori">
+        <select id="atur-kategori" onchange="onAturKategoriChange()">
           <option value="umum">Catatan Umum</option>
           <option value="spv">Catatan SPV</option>
+          <option value="plan">Plan / Next Task</option>
         </select>
       </div>
       <div class="form-field">
@@ -3039,7 +3044,7 @@
         <div style="font-weight:600;color:var(--t1);margin-bottom:6px;">2. Fungsi 7 Tab Utama</div>
         <ul style="padding-left:18px;display:flex;flex-direction:column;gap:5px;">
           <li><b>Tugas Utama:</b> Mengelola daftar proyek dan tugas. Anda bisa tambah proyek/tugas, ubah status (<i>To-Do, Dikerjakan, Selesai di Lokal, Selesai di Staging, Review SPV, Blocked, Selesai di Main</i>), atur prioritas, PIC, deadline, drag &amp; drop untuk mengurutkan atau memindah tugas antar proyek, klik <b>Atur</b> untuk detail/duplikat, <b>Print Daftar Tim</b>, <b>Salin untuk WA</b>, atau <b>Import dari AI</b>.</li>
-          <li><b>Catatan:</b> Tempat mencatat ide, permintaan mendadak, atau catatan SPV. Catatan bisa difilter, diubah jadi tugas proyek, atau dimasukkan ke daftar To-Do.</li>
+          <li><b>Catatan:</b> Terbagi menjadi 3 sub-tab: <i>Catatan Umum</i>, <i>Catatan SPV</i>, dan <b><i>Plan / Next Task</i></b> (untuk menyiapkan rencana tugas berikutnya agar tidak bercampur dengan tugas aktif, bisa dikirim ke WA, dan sekali klik <b>Aktifkan ke Tugas Utama</b> saat tugas tim menipis).</li>
           <li><b>To-Do:</b> Daftar fokus tugas harian/terdekat (<i>Hari Ini</i> &amp; <i>Besok</i>) yang terhubung langsung ke tugas proyek atau catatan sumbernya.</li>
           <li><b>Timeline:</b> Menampilkan jadwal pekerjaan berdasarkan <i>Tanggal Mulai</i> dan <i>Deadline</i>, target lama &amp; jam selesai, serta template kirim jadwal ke WA.</li>
           <li><b>Laporan Atasan:</b> Ringkasan kinerja tim, persentase <b>% Tepat Waktu</b> per PIC, detail tugas aktif, dan riwayat selesai periode berjalan (ditampilkan 10 dulu + tombol <i>Tampilkan semua</i>). Dilengkapi preview WA dan pilihan bagian yang ingin dicetak saat <b>Cetak / PDF</b>.</li>

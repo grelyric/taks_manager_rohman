@@ -246,7 +246,8 @@ function normalize() {
     if (typeof c.detail !== 'string') c.detail = '';
     if (typeof c.menunggu !== 'string') c.menunggu = '';
     if (typeof c.menungguSejak !== 'string') c.menungguSejak = '';
-    if (c.kategori !== 'spv') c.kategori = 'umum';
+    if (typeof c.targetProyekId !== 'string') c.targetProyekId = '';
+    if (c.kategori !== 'spv' && c.kategori !== 'plan') c.kategori = 'umum';
   });
   db.todo = (db.todo || []).filter(t => t.refId);
   if (!db.laporanHarian || typeof db.laporanHarian !== 'object') {
