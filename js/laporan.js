@@ -469,6 +469,40 @@ function lhFormatHeading() {
   onLaporanHarianInput();
 }
 
+function lhMakeSubBullet() {
+  const editorEl = document.getElementById('lh-editor');
+  if (editorEl) editorEl.focus();
+  try {
+    document.execCommand('indent', false, null);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      let node = sel.getRangeAt(0).startContainer;
+      while (node && node !== editorEl) {
+        if (node.nodeType === 1 && node.tagName.toLowerCase() === 'ol') {
+          const parentLi = node.parentElement;
+          if (parentLi && parentLi.tagName && parentLi.tagName.toLowerCase() === 'li') {
+            document.execCommand('insertUnorderedList', false, null);
+          }
+          break;
+        }
+        node = node.parentNode;
+      }
+    }
+  } catch (e) {}
+  onLaporanHarianInput();
+}
+
+function lhKeyDown(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    if (e.shiftKey) {
+      lhExec('outdent');
+    } else {
+      lhMakeSubBullet();
+    }
+  }
+}
+
 function isiTemplateLaporanHarian() {
   const editorEl = document.getElementById('lh-editor');
   const judulEl = document.getElementById('lh-judul');
@@ -543,6 +577,7 @@ function nodeToWaText(node, listCtx) {
   let inner = Array.from(node.childNodes).map(c => nodeToWaText(c, listCtx)).join('');
   if (tag === 'b' || tag === 'strong') {
     const t = inner.trim();
+    if (listCtx) return inner;
     return t ? `*${t}*` : '';
   }
   if (tag === 'i' || tag === 'em') {

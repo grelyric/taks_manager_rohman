@@ -2597,13 +2597,15 @@
     <button type="button" class="ghost" onclick="lhExec('underline')" title="Garis Bawah"><u>U</u></button>
     <button type="button" class="ghost" onclick="lhExec('insertOrderedList')" title="List Angka (1, 2, 3)">1. List Angka</button>
     <button type="button" class="ghost" onclick="lhExec('insertUnorderedList')" title="List Poin">• List Poin</button>
+    <button type="button" class="ghost" onclick="lhMakeSubBullet()" title="Buat Sub-poin di dalam List Angka (atau tekan Tab)">↳ Sub-poin</button>
+    <button type="button" class="ghost" onclick="lhExec('outdent')" title="Keluar dari Sub-poin (atau Shift+Tab)">↰ Keluar Poin</button>
     <button type="button" class="ghost" onclick="lhFormatHeading()" title="Sub-Judul Bagian">H3 Judul</button>
     <button type="button" class="ghost" onclick="lhExec('insertHorizontalRule')" title="Garis Pemisah">— Garis</button>
     <button type="button" class="ghost" onclick="lhExec('undo')" title="Undo">↶</button>
     <button type="button" class="ghost" onclick="lhExec('redo')" title="Redo">↷</button>
     <button type="button" class="ghost" onclick="lhExec('removeFormat')" title="Hapus Format">Bersihkan</button>
   </div>
-  <div id="lh-editor" class="lh-editor" contenteditable="true" data-placeholder="Tulis laporan harian di sini... Gunakan tombol '1. List Angka' di atas untuk membuat daftar bernomor yang rapi." oninput="onLaporanHarianInput()"></div>
+  <div id="lh-editor" class="lh-editor" contenteditable="true" data-placeholder="Tulis laporan harian di sini... Gunakan '1. List Angka' lalu '↳ Sub-poin' (atau tombol Tab) untuk membuat poin di dalam angka." oninput="onLaporanHarianInput()" onkeydown="lhKeyDown(event)"></div>
   <div id="lh-history" class="lh-history no-print"></div>
 </div>
 
@@ -2750,6 +2752,12 @@
         </label>
         <label class="checklist" style="margin:0;height:30px;">
           <input type="checkbox" id="wa-tl-include-prio" checked onchange="generateTemplateWA()"> Sertakan Prioritas
+        </label>
+        <label class="checklist" style="margin:0;height:30px;">
+          <input type="checkbox" id="wa-tl-include-proyek" checked onchange="generateTemplateWA()"> Sertakan Proyek
+        </label>
+        <label class="checklist" style="margin:0;height:30px;">
+          <input type="checkbox" id="wa-tl-include-catatan" checked onchange="generateTemplateWA()"> Sertakan Catatan
         </label>
         <label class="checklist" style="margin:0;height:30px;">
           <input type="checkbox" id="wa-tl-include-unscheduled" onchange="generateTemplateWA()"> Sertakan tugas belum dijadwalkan

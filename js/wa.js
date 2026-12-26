@@ -395,6 +395,8 @@ function generateTemplateWA() {
     const fProyek = document.getElementById('tl-filter-proyek')?.value || '';
     const incTarget = !!document.getElementById('wa-tl-include-target')?.checked;
     const incPrio = !!document.getElementById('wa-tl-include-prio')?.checked;
+    const incProyek = !!document.getElementById('wa-tl-include-proyek')?.checked;
+    const incCatatan = !!document.getElementById('wa-tl-include-catatan')?.checked;
     const incUnscheduled = !!document.getElementById('wa-tl-include-unscheduled')?.checked;
     const today = todayStr();
     const items = [];
@@ -418,7 +420,7 @@ function generateTemplateWA() {
       });
     }
 
-    const fmtLine = (x, idx) => {
+    const fmtLine = (x, idx, showProyekInline) => {
       const pic = getPicInfo(x.t.pic)?.nama || 'Belum ditugaskan';
       const st = STATUS_LIST.find(s => s.key === x.t.status)?.label || x.t.status;
       const prioLabel = getPrioLabel(x.t);
@@ -440,10 +442,14 @@ function generateTemplateWA() {
       }
       let out = `${idx + 1}. ${x.t.teks}${dlTag}\n   PIC: ${pic} | Jadwal: ${jadwalTxt} | Status: ${st}`;
       if (incPrio) out += ` | Prioritas: ${prioLabel}`;
+      if (showProyekInline && incProyek) out += ` | Proyek: ${x.source}`;
       if (incTarget && targetTxt) out += `\n   Target Selesai: ${targetTxt}`;
       if (x.unscheduled) {
         out += `\n   Alasan: ${getUnscheduledReason(x.t)}`;
-      } else if (x.t.catatan) {
+        if (incCatatan && x.t.catatan && !getUnscheduledReason(x.t).includes(x.t.catatan)) {
+          out += `\n   Catatan: ${x.t.catatan}`;
+        }
+      } else if (incCatatan && x.t.catatan) {
         out += `\n   Catatan: ${x.t.catatan}`;
       }
       return out;
@@ -462,7 +468,7 @@ function generateTemplateWA() {
       Object.keys(byPic).forEach(k => {
         text += `\n*${k}* (${byPic[k].length} tugas)\n`;
         byPic[k].forEach((x, i) => {
-          text += fmtLine(x, i) + `\n   Proyek: ${x.source}\n`;
+          text += fmtLine(x, i, true) + '\n';
         });
       });
     } else if (gaya === 'ringkas') {
@@ -471,18 +477,22 @@ function generateTemplateWA() {
         return (a.t.deadline || a.t.mulai || '9999').localeCompare(b.t.deadline || b.t.mulai || '9999');
       });
       text = `*JADWAL TIMELINE (URUT DEADLINE)*\nUpdate: ${formatTanggal(today)}\n\n`;
-      text += sorted.map((x, i) => fmtLine(x, i)).join('\n');
+      text += sorted.map((x, i) => fmtLine(x, i, true)).join('\n');
     } else {
       text = `*TIMELINE & JADWAL TUGAS TIM IT*\nUpdate: ${formatTanggal(today)}\n--------------------------------\n`;
-      const byProyek = {};
-      items.forEach(x => {
-        if (!byProyek[x.source]) byProyek[x.source] = [];
-        byProyek[x.source].push(x);
-      });
-      Object.keys(byProyek).forEach(pNama => {
-        text += `\n*${pNama}* (${byProyek[pNama].length} tugas)\n`;
-        text += byProyek[pNama].map((x, i) => fmtLine(x, i)).join('\n') + '\n';
-      });
+      if (incProyek) {
+        const byProyek = {};
+        items.forEach(x => {
+          if (!byProyek[x.source]) byProyek[x.source] = [];
+          byProyek[x.source].push(x);
+        });
+        Object.keys(byProyek).forEach(pNama => {
+          text += `\n*${pNama}* (${byProyek[pNama].length} tugas)\n`;
+          text += byProyek[pNama].map((x, i) => fmtLine(x, i, false)).join('\n') + '\n';
+        });
+      } else {
+        text += '\n' + items.map((x, i) => fmtLine(x, i, false)).join('\n');
+      }
     }
   } else if (tipe === 'selesai_pic') {
     const picFilter = id1 || '';
