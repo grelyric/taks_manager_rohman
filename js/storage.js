@@ -8,7 +8,7 @@ function buildHtmlSnapshot() {
   const embeddedTag = clone.ownerDocument.createElement('script');
   embeddedTag.id = 'embedded-db-script';
   embeddedTag.textContent = `window.__EMBEDDED_DB = /* DATA_START */ ${dataBaru} /* DATA_END */;`;
-  const dataScript = clone.querySelector('script[src="js/data.js"]');
+  const dataScript = clone.querySelector('script[src^="js/data.js"]');
   if (dataScript && dataScript.parentNode) {
     dataScript.parentNode.insertBefore(embeddedTag, dataScript);
   }

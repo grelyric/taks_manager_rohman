@@ -2327,6 +2327,44 @@
     border-color: var(--amber);
     color: var(--t1);
   }
+  .main-ready-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: var(--green-soft);
+    border: 1px solid var(--green-line);
+    border-left: 4px solid var(--green);
+    border-radius: var(--r);
+    padding: 10px 14px;
+    margin-bottom: 14px;
+  }
+  .main-ready-text {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--t1);
+  }
+  .main-ready-bar button {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    margin: 0;
+    white-space: nowrap;
+  }
+  @media (max-width: 768px) {
+    .main-ready-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .main-ready-bar button {
+      width: 100%;
+      height: 36px;
+      min-height: 36px;
+      justify-content: center;
+    }
+  }
 
   @media print {
     @page { size: A4; margin: 12mm 14mm; }

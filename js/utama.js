@@ -586,26 +586,33 @@ function hapusTugasProyek(proyekId, tugasId) {
   renderAll();
 }
 
+function archiveTaskRecord(task, proyekNama, refId) {
+  const picObj = getPicInfo(task.pic);
+  db.selesai.push({
+    id: uid(),
+    teks: task.teks,
+    proyek: proyekNama,
+    status: task.status || 'todo',
+    infoGrup: !!task.infoGrup,
+    pic: task.pic || '',
+    picNama: picObj ? picObj.nama : '',
+    mulai: task.mulai || '',
+    deadline: task.deadline || '',
+    catatan: task.catatan || '',
+    detail: task.detail || '',
+    tanggal: todayStr()
+  });
+  if (refId) {
+    db.todo = db.todo.filter(t => t.refId !== refId);
+  }
+}
+
 function arsipkanSelesai(refId) {
   const found = findTask(refId);
   if (!found) return;
   if (!confirm(`Arsipkan "${found.task.teks}" ke daftar Selesai?`)) return;
 
-  const picObj = getPicInfo(found.task.pic);
-  db.selesai.push({
-    id: uid(),
-    teks: found.task.teks,
-    proyek: found.tipe === 'proyek' ? found.proyekNama : '(dari Catatan)',
-    status: found.task.status || 'todo',
-    infoGrup: !!found.task.infoGrup,
-    pic: found.task.pic || '',
-    picNama: picObj ? picObj.nama : '',
-    mulai: found.task.mulai || '',
-    deadline: found.task.deadline || '',
-    catatan: found.task.catatan || '',
-    detail: found.task.detail || '',
-    tanggal: todayStr()
-  });
+  archiveTaskRecord(found.task, found.tipe === 'proyek' ? found.proyekNama : '(dari Catatan)', refId);
 
   // Hapus dari sumber
   if (found.tipe === 'proyek') {
@@ -614,8 +621,55 @@ function arsipkanSelesai(refId) {
   } else if (found.tipe === 'catatan') {
     db.catatan = db.catatan.filter(x => x.id !== found.catatanId);
   }
-  // Hapus dari todo
-  db.todo = db.todo.filter(t => t.refId !== refId);
+
+  renderAll();
+}
+
+function renderMainReadyBar() {
+  const box = document.getElementById('main-ready-bar');
+  if (!box) return;
+  let mainCount = 0;
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      if (t.status === 'main') mainCount++;
+    });
+  });
+  if (!mainCount) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = `
+    <div class="main-ready-bar">
+      <div class="main-ready-text">Ada <b>${mainCount}</b> tugas berstatus <b>Selesai di Main</b> yang siap dipindahkan ke tab Selesai.</div>
+      <button type="button" class="success small" onclick="arsipkanSemuaMain()">Pindahkan Semua ke Tab Selesai (${mainCount})</button>
+    </div>
+  `;
+}
+
+function arsipkanSemuaMain() {
+  let count = 0;
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      if (t.status === 'main') count++;
+    });
+  });
+  if (!count) {
+    alert('Tidak ada tugas berstatus "Selesai di Main" di Tugas Utama.');
+    return;
+  }
+  if (!confirm(`Pindahkan semua (${count}) tugas yang sudah "Selesai di Main" ke tab Selesai?`)) return;
+
+  db.proyek.forEach(p => {
+    const sisa = [];
+    p.tugas.forEach(t => {
+      if (t.status === 'main') {
+        archiveTaskRecord(t, p.nama, `proyek|${p.id}|${t.id}`);
+      } else {
+        sisa.push(t);
+      }
+    });
+    p.tugas = sisa;
+  });
 
   renderAll();
 }
@@ -944,6 +998,7 @@ function renderSpvActionBox() {
 
 function renderProyek() {
   renderSpvActionBox();
+  renderMainReadyBar();
   const box = document.getElementById('list-proyek');
   if (!db.proyek.length) {
     box.innerHTML = '<div class="empty">Belum ada proyek. Tambahkan proyek di atas.</div>';

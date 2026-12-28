@@ -3,7 +3,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Task Manager IT</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261228">
 <script>try{if(localStorage.getItem('task_manager_it_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 </head>
 <body>
@@ -110,6 +110,7 @@
   </div>
   <div class="search-info" id="search-info-utama"></div>
   <div id="spv-action-box"></div>
+  <div id="main-ready-bar"></div>
   <div id="list-proyek">
       <div class="group " data-proyek-id="id1796778221956" ondragstart="onDragStartProyek(event, 'id1796778221956')" ondragover="onDragOverProyek(event, 'id1796778221956')" ondrop="onDropProyek(event, 'id1796778221956')" ondragend="onDragEndAll(event)">
         <div class="group-head">
@@ -3043,7 +3044,7 @@
       <div style="padding:12px 14px;border-radius:8px;background:var(--bg-card);border:1px solid var(--line);">
         <div style="font-weight:600;color:var(--t1);margin-bottom:6px;">2. Fungsi 7 Tab Utama</div>
         <ul style="padding-left:18px;display:flex;flex-direction:column;gap:5px;">
-          <li><b>Tugas Utama:</b> Mengelola daftar proyek dan tugas. Anda bisa tambah proyek/tugas, ubah status (<i>To-Do, Dikerjakan, Selesai di Lokal, Selesai di Staging, Review SPV, Blocked, Selesai di Main</i>), atur prioritas, PIC, deadline, drag &amp; drop untuk mengurutkan atau memindah tugas antar proyek, klik <b>Atur</b> untuk detail/duplikat, <b>Print Daftar Tim</b>, <b>Salin untuk WA</b>, atau <b>Import dari AI</b>.</li>
+          <li><b>Tugas Utama:</b> Mengelola daftar proyek dan tugas. Anda bisa tambah proyek/tugas, ubah status (<i>To-Do, Dikerjakan, Selesai di Lokal, Selesai di Staging, Review SPV, Blocked, Selesai di Main</i>), atur prioritas, PIC, deadline, drag &amp; drop untuk mengurutkan atau memindah tugas antar proyek, klik <b>Atur</b> untuk detail/duplikat, <b>Pindahkan Semua ke Tab Selesai</b> untuk tugas yang sudah <i>Selesai di Main</i>, <b>Print Daftar Tim</b>, <b>Salin untuk WA</b>, atau <b>Import dari AI</b>.</li>
           <li><b>Catatan:</b> Terbagi menjadi 3 sub-tab: <i>Catatan Umum</i>, <i>Catatan SPV</i>, dan <b><i>Plan / Next Task</i></b> (untuk menyiapkan rencana tugas berikutnya agar tidak bercampur dengan tugas aktif, bisa dikirim ke WA, dan sekali klik <b>Aktifkan ke Tugas Utama</b> saat tugas tim menipis).</li>
           <li><b>To-Do:</b> Daftar fokus tugas harian/terdekat (<i>Hari Ini</i> &amp; <i>Besok</i>) yang terhubung langsung ke tugas proyek atau catatan sumbernya.</li>
           <li><b>Timeline:</b> Menampilkan jadwal pekerjaan berdasarkan <i>Tanggal Mulai</i> dan <i>Deadline</i>, target lama &amp; jam selesai, serta template kirim jadwal ke WA.</li>
@@ -3118,14 +3119,14 @@ PROYEK: [Nama Proyek atau Umum]
 </div>
 
 
-<script src="js/data.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/utama.js"></script>
-<script src="js/catatan-todo.js"></script>
-<script src="js/timeline-selesai.js"></script>
-<script src="js/laporan.js"></script>
-<script src="js/wa.js"></script>
-<script src="js/import-ai.js"></script>
-<script src="js/app.js"></script>
+<script src="js/data.js?v=20261228"></script>
+<script src="js/storage.js?v=20261228"></script>
+<script src="js/utama.js?v=20261228"></script>
+<script src="js/catatan-todo.js?v=20261228"></script>
+<script src="js/timeline-selesai.js?v=20261228"></script>
+<script src="js/laporan.js?v=20261228"></script>
+<script src="js/wa.js?v=20261228"></script>
+<script src="js/import-ai.js?v=20261228"></script>
+<script src="js/app.js?v=20261228"></script>
 </body>
 </html>
