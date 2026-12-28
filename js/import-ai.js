@@ -6,16 +6,20 @@ const AI_PROMPT_TEMPLATE = `Tolong analisa file dan pesan WA dari bos saya ini.
 Aturan penting pengelompokan tugas:
 - JANGAN memecah sub-langkah teknis menjadi tugas terpisah.
 - Sesuaikan jumlah tugas dengan topik/poin inti dari atasan (jika ada 3 poin inti, buat 3 tugas; jika ada poin yang sangat berkaitan dan bisa dikerjakan sekaligus, boleh digabung; hanya pisah jika memang modul berbeda atau dikerjakan oleh orang berbeda).
-- Masukkan seluruh penjelasan problem, solusi, serta daftar langkah teknis yang harus dilakukan programmer ke dalam bagian DETAIL secara ringkas dan jelas.
+- Untuk tugas bertipe perbaikan / revisi / penambahan fitur, langkah pengecekan awal (cek kode, cek data, cek penyebab, reproduksi bug, verifikasi hasil) JANGAN dibuat tugas terpisah. Gabungkan sebagai bagian dari langkah pengerjaan di dalam DETAIL, dengan urutan: cek kondisi saat ini -> pengerjaan perbaikan/revisi/penambahan -> verifikasi hasil.
+- Buat tugas "Pengecekan" tersendiri HANYA jika permintaan atasan memang murni meminta pengecekan/investigasi/audit tanpa perbaikan, atau pengecekan harus dilakukan lebih dulu oleh orang yang berbeda dan hasilnya menentukan pekerjaan lain.
+- Pastikan tidak ada poin dari atasan yang terlewat: seluruh permintaan, angka/jumlah, nama halaman/menu/fitur, batasan, dan hal yang tidak boleh diubah harus tercantum di DETAIL agar programmer atau AI lain bisa mengerjakan tanpa membaca chat aslinya.
+- Jika ada hal yang tidak jelas atau butuh konfirmasi atasan, tulis di CATATAN (jangan menebak).
+- Masukkan seluruh penjelasan problem, solusi, serta daftar langkah teknis yang harus dilakukan programmer ke dalam bagian DETAIL secara ringkas, lengkap, dan jelas.
 
 Gunakan format persis seperti di bawah ini agar bisa langsung saya import ke Task Manager:
 
 PROYEK: [Nama Proyek atau Umum]
 1. TUGAS: [Judul tugas utama yang singkat & jelas]
-   DETAIL: [Ringkasan problem, solusi, dan poin teknis apa saja yang perlu dikerjakan dalam 1 paragraf padat]
+   DETAIL: [Ringkasan problem/permintaan, lalu langkah kerja berurutan (cek kondisi saat ini, pengerjaan, verifikasi hasil), dan semua poin teknis/detail dari atasan dalam 1 paragraf padat]
    PRIORITAS: [urgent / sedang / biasa]
-   ESTIMASI: [angka menit atau jam, contoh: 45 menit atau 2 jam]
-   CATATAN: [Catatan/kendala/koordinasi jika ada, atau -]`;
+   ESTIMASI: [angka menit atau jam total untuk cek + pengerjaan + verifikasi, contoh: 45 menit atau 2 jam]
+   CATATAN: [Catatan/kendala/koordinasi/hal yang perlu dikonfirmasi jika ada, atau -]`;
 
 let aiParsedTasks = [];
 let aiDetectedProject = '';
