@@ -3,6 +3,8 @@ initTheme();
 updateLockUI();
 updateSaveProgressUI();
 renderAll({ skipCloud: true });
-aktifkanTab(loadTabAktif());
-cekPengingatRefresh(false);
+if (initAuth() && isSpvUser()) {
+  aktifkanTab(loadTabAktif());
+  cekPengingatRefresh(false);
+}
 initCloudSync();

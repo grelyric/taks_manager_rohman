@@ -208,6 +208,20 @@ function normalize() {
   }
   db.tim.forEach(m => {
     if (typeof m.noAwal !== 'number' || isNaN(m.noAwal) || m.noAwal < 1) m.noAwal = 1;
+    if (m.akses !== 'spv' && m.akses !== 'tim') {
+      m.akses = (m.id === 'spv' || /spv/i.test(m.role || '')) ? 'spv' : 'tim';
+    }
+    if (m.akses === 'spv') {
+      if (typeof m.username !== 'string' || !m.username.trim()) {
+        m.username = String(m.nama || 'rohman').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'rohman';
+      } else {
+        m.username = m.username.trim().toLowerCase();
+      }
+      if (typeof m.pin !== 'string' || !m.pin.trim()) m.pin = '1234';
+    } else {
+      m.username = typeof m.username === 'string' ? m.username.trim().toLowerCase() : '';
+      m.pin = typeof m.pin === 'string' ? m.pin.trim() : '';
+    }
   });
   db.proyek.forEach(p => {
     if (!p.tugas) p.tugas = [];

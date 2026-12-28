@@ -1,0 +1,429 @@
+// ============================================================
+// AUTHENTIKASI SEDERHANA, MODE TIM & NOTIFIKASI REAL-TIME
+// ============================================================
+const AUTH_SESSION_KEY = 'task_manager_it_auth_v1';
+const SEEN_TASKS_KEY_PREFIX = 'task_manager_it_seen_';
+let currentAuthMemberId = null;
+let teamFilterMode = 'aktif';
+let prevSpvStatusMap = null;
+let prevTeamTaskSet = null;
+
+function readSavedAuthSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return obj && obj.memberId ? obj : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveAuthSession(member, remember) {
+  const payload = JSON.stringify({ memberId: member.id, username: member.username });
+  try {
+    localStorage.removeItem(AUTH_SESSION_KEY);
+    sessionStorage.removeItem(AUTH_SESSION_KEY);
+    if (remember) {
+      localStorage.setItem(AUTH_SESSION_KEY, payload);
+    } else {
+      sessionStorage.setItem(AUTH_SESSION_KEY, payload);
+    }
+  } catch (e) {}
+}
+
+function clearAuthSession() {
+  try {
+    localStorage.removeItem(AUTH_SESSION_KEY);
+    sessionStorage.removeItem(AUTH_SESSION_KEY);
+  } catch (e) {}
+}
+
+function getCurrentAuthUser() {
+  if (!currentAuthMemberId || !Array.isArray(db.tim)) return null;
+  return db.tim.find(m => m.id === currentAuthMemberId) || null;
+}
+
+function isSpvUser() {
+  const u = getCurrentAuthUser();
+  return !!(u && u.akses === 'spv');
+}
+
+function showLoginScreen(errMsg) {
+  const screen = document.getElementById('login-screen');
+  const errEl = document.getElementById('login-error-msg');
+  const userEl = document.getElementById('login-username');
+  const pinEl = document.getElementById('login-pin');
+  if (errEl) {
+    errEl.textContent = errMsg || '';
+    errEl.classList.toggle('hidden', !errMsg);
+  }
+  if (!errMsg) {
+    if (userEl) userEl.value = '';
+    if (pinEl) pinEl.value = '';
+  }
+  if (screen) screen.classList.remove('hidden');
+  document.body.classList.add('auth-locked');
+  if (userEl && !errMsg) setTimeout(() => userEl.focus(), 50);
+}
+
+function hideLoginScreen() {
+  const screen = document.getElementById('login-screen');
+  if (screen) screen.classList.add('hidden');
+  document.body.classList.remove('auth-locked');
+}
+
+function submitLogin() {
+  const userEl = document.getElementById('login-username');
+  const pinEl = document.getElementById('login-pin');
+  const remEl = document.getElementById('login-remember');
+  const uname = (userEl ? userEl.value : '').trim().toLowerCase();
+  const pin = pinEl ? pinEl.value.trim() : '';
+  if (!uname || !pin) {
+    showLoginScreen('Masukkan username dan password.');
+    return;
+  }
+  const member = db.tim.find(m => m.username && m.username.toLowerCase() === uname && m.pin);
+  if (!member) {
+    showLoginScreen('Username tidak ditemukan atau akun belum diaktifkan oleh SPV.');
+    return;
+  }
+  if (member.pin !== pin) {
+    showLoginScreen('Password salah. Coba lagi atau hubungi SPV.');
+    if (pinEl) pinEl.focus();
+    return;
+  }
+  currentAuthMemberId = member.id;
+  saveAuthSession(member, remEl ? !!remEl.checked : true);
+  prevSpvStatusMap = null;
+  prevTeamTaskSet = null;
+  hideLoginScreen();
+  applyAuthUI();
+  renderAll({ skipCloud: true });
+  if (member.akses === 'spv') {
+    aktifkanTab(loadTabAktif());
+    cekPengingatRefresh(false);
+  }
+  seedNotificationBaseline();
+}
+
+function logoutAuth() {
+  currentAuthMemberId = null;
+  prevSpvStatusMap = null;
+  prevTeamTaskSet = null;
+  clearAuthSession();
+  document.body.classList.remove('team-mode');
+  showLoginScreen('');
+}
+
+function initAuth() {
+  const saved = readSavedAuthSession();
+  if (saved) {
+    const member = db.tim.find(m => m.id === saved.memberId) ||
+      db.tim.find(m => (m.username || '').toLowerCase() === (saved.username || '').toLowerCase());
+    if (member) {
+      currentAuthMemberId = member.id;
+      hideLoginScreen();
+      applyAuthUI();
+      seedNotificationBaseline();
+      return true;
+    }
+  }
+  showLoginScreen('');
+  return false;
+}
+
+function applyAuthUI() {
+  const user = getCurrentAuthUser();
+  const badge = document.getElementById('auth-user-badge');
+  const menuUserInfo = document.getElementById('menu-user-info');
+  const subtitle = document.getElementById('header-subtitle');
+
+  if (!user) {
+    if (badge) badge.classList.add('hidden');
+    return;
+  }
+
+  if (badge) {
+    badge.innerHTML = `<span class="pic-dot" style="background:${esc(user.warna || '#7c9eff')}"></span><span>${esc(user.nama)}</span>`;
+  }
+  if (menuUserInfo) {
+    menuUserInfo.textContent = `Akun: ${user.nama} (${user.akses === 'spv' ? 'SPV' : 'Tim'})`;
+  }
+
+  const isTeam = user.akses !== 'spv';
+  document.body.classList.toggle('team-mode', isTeam);
+
+  const teamPanel = document.getElementById('panel-team-view');
+  if (isTeam) {
+    document.querySelectorAll('.panel').forEach(p => {
+      if (p.id !== 'panel-team-view') p.classList.add('hidden');
+    });
+    if (teamPanel) teamPanel.classList.remove('hidden');
+    if (subtitle) {
+      subtitle.innerHTML = `Mode Anggota Tim — lihat tugas Anda dan perbarui status progres atau kendala secara real-time.`;
+    }
+    renderTeamView();
+  } else {
+    if (teamPanel) teamPanel.classList.add('hidden');
+    if (subtitle) {
+      subtitle.innerHTML = `Data otomatis tersimpan di browser (anti-hilang saat refresh). Hubungkan <b>Cloud Sync (Firebase)</b> untuk sinkronisasi real-time antar perangkat.`;
+    }
+  }
+}
+
+function setTeamFilter(mode) {
+  teamFilterMode = mode || 'aktif';
+  renderTeamView();
+}
+
+function renderTeamView() {
+  const user = getCurrentAuthUser();
+  const panel = document.getElementById('panel-team-view');
+  if (!panel || !user || user.akses === 'spv') return;
+
+  const myTasks = [];
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      if (t.pic === user.id) myTasks.push({ p, t });
+    });
+  });
+
+  const today = todayStr();
+  const activeCount = myTasks.filter(x => x.t.status !== 'main').length;
+  const urgentCount = myTasks.filter(x => x.t.status !== 'main' && x.t.prioritas === 'urgent').length;
+  const dueOrLateCount = myTasks.filter(x => x.t.status !== 'main' && x.t.deadline && diffDays(today, x.t.deadline) <= 0).length;
+
+  let filtered = myTasks;
+  if (teamFilterMode === 'aktif') {
+    filtered = myTasks.filter(x => x.t.status !== 'main');
+  } else if (teamFilterMode === 'review') {
+    filtered = myTasks.filter(x => x.t.status === 'review');
+  } else if (teamFilterMode === 'blocked') {
+    filtered = myTasks.filter(x => x.t.status === 'blocked');
+  }
+
+  const myDone = db.selesai.filter(s => s.pic === user.id || s.picNama === user.nama).slice(0, 10);
+
+  const teamStatusOpts = (sel) => STATUS_LIST
+    .filter(s => s.key !== 'main' || sel === 'main')
+    .map(s => `<option value="${s.key}" ${sel === s.key ? 'selected' : ''}>${s.label}</option>`)
+    .join('');
+
+  panel.innerHTML = `
+    <div class="team-view-head">
+      <div>
+        <h2 style="font-size:17px;color:var(--t1);margin-bottom:2px;">Tugas Saya — ${esc(user.nama)}</h2>
+        <div style="font-size:12.5px;color:var(--t3);">${esc(user.role || 'Anggota Tim IT')} • Pembaruan otomatis terkirim ke SPV</div>
+      </div>
+      <div class="team-kpi-row">
+        <span class="badge blue">Aktif: ${activeCount}</span>
+        ${urgentCount ? `<span class="badge red">Urgent: ${urgentCount}</span>` : ''}
+        ${dueOrLateCount ? `<span class="badge orange">Deadline/Telat: ${dueOrLateCount}</span>` : ''}
+      </div>
+    </div>
+
+    <div class="team-filter-pills">
+      <button type="button" class="workload-pill ${teamFilterMode === 'aktif' ? 'active' : ''}" onclick="setTeamFilter('aktif')">Tugas Aktif (${activeCount})</button>
+      <button type="button" class="workload-pill ${teamFilterMode === 'review' ? 'active' : ''}" onclick="setTeamFilter('review')">Review SPV (${myTasks.filter(x => x.t.status === 'review').length})</button>
+      <button type="button" class="workload-pill ${teamFilterMode === 'blocked' ? 'active' : ''}" onclick="setTeamFilter('blocked')">Kendala / Blocked (${myTasks.filter(x => x.t.status === 'blocked').length})</button>
+      <button type="button" class="workload-pill ${teamFilterMode === 'semua' ? 'active' : ''}" onclick="setTeamFilter('semua')">Semua (${myTasks.length})</button>
+    </div>
+
+    <div class="team-task-list">
+      ${filtered.length ? filtered.map(({ p, t }, idx) => {
+        const prio = t.prioritas || 'biasa';
+        const prioCls = prio === 'urgent' ? 'prio-urgent' : prio === 'sedang' ? 'prio-sedang' : '';
+        const isMain = t.status === 'main';
+        const canSubmitReview = t.status !== 'review' && !isMain;
+        return `
+          <div class="team-card ${prioCls}">
+            <div class="team-card-top">
+              <div class="num">${idx + 1}.</div>
+              <div class="text">
+                <div class="title-line">
+                  <span style="font-weight:600;color:var(--t1);${isMain ? 'text-decoration:line-through;color:var(--t3);' : ''}">${esc(t.teks)}</span>
+                  ${STATUS_BADGE[t.status] || ''}
+                  ${prio === 'urgent' ? '<span class="badge red">Urgent</span>' : prio === 'sedang' ? '<span class="badge orange">Sedang</span>' : ''}
+                  ${renderDeadlineBadge(t)}
+                </div>
+                <div class="meta">Proyek: <b>${esc(p.nama)}</b> • Dibuat: ${formatTanggal(t.dibuat)}</div>
+                ${t.detail ? `<div class="task-detail" style="cursor:default;">Detail: ${esc(t.detail)}</div>` : ''}
+                ${t.catatan ? `<div class="task-note" style="cursor:default;">Catatan: ${esc(t.catatan)}</div>` : ''}
+              </div>
+            </div>
+            <div class="team-card-actions">
+              <select class="status-select" onchange="teamSetTaskStatus('${p.id}','${t.id}',this.value)" ${isMain ? 'disabled' : ''}>
+                ${teamStatusOpts(t.status)}
+              </select>
+              ${canSubmitReview ? `<button type="button" class="success small" onclick="teamSetTaskStatus('${p.id}','${t.id}','review')">Ajukan Review SPV</button>` : ''}
+              <button type="button" class="ghost small" onclick="teamEditTaskNote('${p.id}','${t.id}')">Catatan / Kendala</button>
+            </div>
+          </div>
+        `;
+      }).join('') : '<div class="empty">Tidak ada tugas pada filter ini.</div>'}
+    </div>
+
+    ${myDone.length ? `
+      <div class="team-done-section">
+        <div class="section-title" style="margin-top:20px;">Riwayat Selesai Terbaru (${myDone.length})</div>
+        <div class="team-done-list">
+          ${myDone.map((s, i) => `
+            <div class="team-done-item">
+              <span>${i + 1}. ${esc(s.teks)}</span>
+              <span style="font-size:11.5px;color:var(--t3);">${esc(s.proyek || '-')} • ${formatTglPendek(s.tanggal)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+}
+
+function teamSetTaskStatus(proyekId, tugasId, status) {
+  const p = db.proyek.find(x => x.id === proyekId);
+  const t = p?.tugas.find(x => x.id === tugasId);
+  if (!t) return;
+  if (status === 'main' && !isSpvUser()) {
+    alert('Status Selesai di Main hanya dapat di-ACC oleh SPV. Silakan pilih "Review SPV".');
+    renderTeamView();
+    return;
+  }
+  t.status = status;
+  if (status === 'blocked' && !t.catatan) {
+    const note = prompt('Tuliskan kendala yang dialami (opsional):', '');
+    if (note && note.trim()) t.catatan = note.trim();
+  }
+  renderAll();
+}
+
+function teamEditTaskNote(proyekId, tugasId) {
+  const p = db.proyek.find(x => x.id === proyekId);
+  const t = p?.tugas.find(x => x.id === tugasId);
+  if (!t) return;
+  const val = prompt('Tulis catatan progres atau kendala:', t.catatan || '');
+  if (val === null) return;
+  t.catatan = val.trim();
+  renderAll();
+}
+
+// ====== REAL-TIME TWO-WAY POP-UP NOTIFICATIONS ======
+function buildSpvStatusSnapshot() {
+  const map = {};
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      map[t.id] = { status: t.status, catatan: t.catatan || '', teks: t.teks, proyek: p.nama, pic: t.pic || '' };
+    });
+  });
+  return map;
+}
+
+function buildTeamTaskSet(memberId) {
+  const set = new Set();
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      if (t.pic === memberId && t.status !== 'main') set.add(t.id);
+    });
+  });
+  return set;
+}
+
+function seedNotificationBaseline() {
+  const user = getCurrentAuthUser();
+  if (!user) return;
+  if (user.akses === 'spv') {
+    prevSpvStatusMap = buildSpvStatusSnapshot();
+  } else {
+    const set = buildTeamTaskSet(user.id);
+    prevTeamTaskSet = set;
+    try {
+      localStorage.setItem(SEEN_TASKS_KEY_PREFIX + user.id, JSON.stringify(Array.from(set)));
+    } catch (e) {}
+  }
+}
+
+function checkRealtimeNotifications(isRemote) {
+  const user = getCurrentAuthUser();
+  if (!user || !isRemote) return;
+
+  if (user.akses === 'spv') {
+    const nextMap = buildSpvStatusSnapshot();
+    if (!prevSpvStatusMap) {
+      prevSpvStatusMap = nextMap;
+      return;
+    }
+    const changes = [];
+    Object.keys(nextMap).forEach(tid => {
+      const cur = nextMap[tid];
+      const prev = prevSpvStatusMap[tid];
+      if (!prev) return;
+      if (cur.status !== prev.status && ['review', 'blocked', 'lokal', 'staging'].includes(cur.status)) {
+        const picNama = getPicInfo(cur.pic)?.nama || 'Tim';
+        const stLabel = STATUS_LIST.find(s => s.key === cur.status)?.label || cur.status;
+        changes.push({
+          title: `${picNama} → ${stLabel}`,
+          teks: cur.teks,
+          meta: `Proyek: ${cur.proyek}${cur.catatan ? ' • Catatan: ' + cur.catatan : ''}`
+        });
+      }
+    });
+    prevSpvStatusMap = nextMap;
+    if (changes.length) {
+      showRealtimeNotifModal('Update Progres dari Tim', changes);
+    }
+  } else {
+    if (!prevTeamTaskSet) {
+      try {
+        const raw = localStorage.getItem(SEEN_TASKS_KEY_PREFIX + user.id);
+        prevTeamTaskSet = raw ? new Set(JSON.parse(raw)) : buildTeamTaskSet(user.id);
+      } catch (e) {
+        prevTeamTaskSet = buildTeamTaskSet(user.id);
+      }
+    }
+    const newTasks = [];
+    const nextSet = new Set();
+    db.proyek.forEach(p => {
+      p.tugas.forEach(t => {
+        if (t.pic === user.id && t.status !== 'main') {
+          nextSet.add(t.id);
+          if (!prevTeamTaskSet.has(t.id)) {
+            const prio = (t.prioritas || 'biasa').toUpperCase();
+            const dl = t.deadline ? ` | DL: ${formatTglPendek(t.deadline)}` : '';
+            newTasks.push({
+              title: `[${p.nama}] Prioritas: ${prio}${dl}`,
+              teks: t.teks,
+              meta: t.detail || t.catatan || 'Tugas baru dari SPV'
+            });
+          }
+        }
+      });
+    });
+    prevTeamTaskSet = nextSet;
+    try {
+      localStorage.setItem(SEEN_TASKS_KEY_PREFIX + user.id, JSON.stringify(Array.from(nextSet)));
+    } catch (e) {}
+    if (newTasks.length) {
+      showRealtimeNotifModal('Tugas Baru dari SPV', newTasks);
+    }
+  }
+}
+
+function showRealtimeNotifModal(heading, items) {
+  const titleEl = document.getElementById('notif-rt-title');
+  const bodyEl = document.getElementById('notif-rt-body');
+  const modal = document.getElementById('modal-notif-realtime');
+  if (!titleEl || !bodyEl || !modal) return;
+  titleEl.textContent = heading;
+  bodyEl.innerHTML = items.map(it => `
+    <div class="reminder-item" style="padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg-card);margin-bottom:8px;">
+      <div style="font-size:11.5px;font-weight:600;color:var(--accent);margin-bottom:2px;">${esc(it.title)}</div>
+      <div style="font-size:13.5px;font-weight:600;color:var(--t1);">${esc(it.teks)}</div>
+      ${it.meta ? `<div style="font-size:12px;color:var(--t2);margin-top:3px;">${esc(it.meta)}</div>` : ''}
+    </div>
+  `).join('');
+  modal.classList.remove('hidden');
+}
+
+function tutupModalNotifRealtime() {
+  document.getElementById('modal-notif-realtime')?.classList.add('hidden');
+}

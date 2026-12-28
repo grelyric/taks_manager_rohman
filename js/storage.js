@@ -430,6 +430,8 @@ async function initCloudSync() {
             db = remoteObj;
             if (typeof normalize === 'function') normalize();
             renderAll({ skipCloud: true, fromRemote: true });
+            if (typeof applyAuthUI === 'function') applyAuthUI();
+            if (typeof checkRealtimeNotifications === 'function') checkRealtimeNotifications(true);
             isApplyingRemote = false;
             cloudLastSyncAt = payload.updatedAt || Date.now();
             updateCloudUI('synced');

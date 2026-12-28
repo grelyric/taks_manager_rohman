@@ -700,12 +700,28 @@ function renderModalTim() {
     box.innerHTML = '<div class="empty">Belum ada anggota tim.</div>';
     return;
   }
-  box.innerHTML = db.tim.map(m => `
-    <div class="team-row">
-      <input type="color" value="${esc(m.warna || '#7c9eff')}" onchange="updateAnggotaTim('${m.id}','warna',this.value)">
+  box.innerHTML = `
+    <div class="team-account-row team-account-header">
+      <span></span>
+      <span>Nama</span>
+      <span>Role</span>
+      <span>Username</span>
+      <span>Password</span>
+      <span>Akses</span>
+      <span>Aksi</span>
+    </div>
+  ` + db.tim.map(m => `
+    <div class="team-row team-account-row">
+      <input type="color" value="${esc(m.warna || '#7c9eff')}" onchange="updateAnggotaTim('${m.id}','warna',this.value)" title="Warna badge">
       <input type="text" value="${esc(m.nama)}" onchange="updateAnggotaTim('${m.id}','nama',this.value)" placeholder="Nama">
       <input type="text" value="${esc(m.role || '')}" onchange="updateAnggotaTim('${m.id}','role',this.value)" placeholder="Role">
-      <button class="danger small" onclick="hapusAnggotaTim('${m.id}')" title="Hapus">X</button>
+      <input type="text" value="${esc(m.username || '')}" onchange="updateAnggotaTim('${m.id}','username',this.value.trim().toLowerCase())" placeholder="Belum diatur">
+      <input type="text" value="${esc(m.pin || '')}" onchange="updateAnggotaTim('${m.id}','pin',this.value.trim())" placeholder="Belum diatur">
+      <select onchange="updateAnggotaTim('${m.id}','akses',this.value)" title="Hak akses">
+        <option value="spv" ${m.akses === 'spv' ? 'selected' : ''}>SPV (Admin)</option>
+        <option value="tim" ${m.akses !== 'spv' ? 'selected' : ''}>Tim</option>
+      </select>
+      <button class="danger small" onclick="hapusAnggotaTim('${m.id}')" title="Hapus">Hapus</button>
     </div>
   `).join('');
 }
@@ -714,16 +730,28 @@ function tambahAnggotaTim() {
   const namaEl = document.getElementById('tim-baru-nama');
   const roleEl = document.getElementById('tim-baru-role');
   const warnaEl = document.getElementById('tim-baru-warna');
+  const userEl = document.getElementById('tim-baru-username');
+  const pinEl = document.getElementById('tim-baru-pin');
+  const aksesEl = document.getElementById('tim-baru-akses');
   const nama = namaEl.value.trim();
   if (!nama) return alert('Isi nama anggota tim!');
+  const username = (userEl?.value || '').trim().toLowerCase();
+  const pin = (pinEl?.value || '').trim();
+  const akses = aksesEl?.value === 'spv' ? 'spv' : 'tim';
   db.tim.push({
     id: uid(),
     nama,
     role: roleEl.value.trim() || 'Tim IT',
-    warna: warnaEl.value || '#7c9eff'
+    warna: warnaEl.value || '#7c9eff',
+    noAwal: 1,
+    username,
+    pin,
+    akses
   });
   namaEl.value = '';
   roleEl.value = '';
+  if (userEl) userEl.value = '';
+  if (pinEl) pinEl.value = '';
   renderModalTim();
   renderAll();
 }
@@ -733,6 +761,24 @@ function updateAnggotaTim(id, field, val) {
   if (!m) return;
   const v = val.trim();
   if (field === 'nama' && !v) return renderModalTim();
+  const spvCount = db.tim.filter(x => x.akses === 'spv').length;
+  if (m.akses === 'spv' && spvCount <= 1) {
+    if (field === 'akses' && v !== 'spv') {
+      alert('Harus ada minimal 1 akun SPV.');
+      return renderModalTim();
+    }
+    if ((field === 'username' || field === 'pin') && !v) {
+      alert('Username dan password akun SPV tidak boleh kosong.');
+      return renderModalTim();
+    }
+  }
+  if (field === 'username' && v) {
+    const dup = db.tim.find(x => x.id !== id && (x.username || '').toLowerCase() === v.toLowerCase());
+    if (dup) {
+      alert(`Username "${v}" sudah dipakai oleh ${dup.nama}.`);
+      return renderModalTim();
+    }
+  }
   m[field] = v;
   renderAll();
 }
@@ -741,6 +787,14 @@ function hapusAnggotaTim(id) {
   if (cekKunci()) return;
   const m = db.tim.find(x => x.id === id);
   if (!m) return;
+  if (typeof currentAuthMemberId !== 'undefined' && currentAuthMemberId === id) {
+    alert('Tidak bisa menghapus akun yang sedang dipakai login.');
+    return;
+  }
+  if (m.akses === 'spv' && db.tim.filter(x => x.akses === 'spv').length <= 1) {
+    alert('Harus ada minimal 1 akun SPV.');
+    return;
+  }
   if (!confirm(`Hapus "${m.nama}" dari daftar tim? Tugas yang dipegang akan menjadi belum ditugaskan.`)) return;
   db.tim = db.tim.filter(x => x.id !== id);
   db.proyek.forEach(p => p.tugas.forEach(t => { if (t.pic === id) t.pic = ''; }));
@@ -1149,6 +1203,7 @@ function renderAll(options) {
   renderLaporanHarian(options);
   renderSelesai();
   updateTabBadges();
+  if (typeof renderTeamView === 'function') renderTeamView();
   autoSave(options);
 }
 

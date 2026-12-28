@@ -3,26 +3,51 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Task Manager IT</title>
-<link rel="stylesheet" href="css/style.css?v=20261228b">
+<link rel="stylesheet" href="css/style.css?v=20261228c">
 <script>try{if(localStorage.getItem('task_manager_it_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 </head>
 <body>
 
+<div id="login-screen" class="login-screen hidden">
+  <div class="login-card">
+    <div style="font-size:19px;font-weight:700;color:var(--t1);margin-bottom:4px;">Task Manager IT</div>
+    <div style="font-size:12.5px;color:var(--t3);margin-bottom:16px;">Masuk menggunakan username dan password akun Anda.</div>
+    <div class="form-field">
+      <label>Username</label>
+      <input type="text" id="login-username" placeholder="Masukkan username..." autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('login-pin')?.focus()">
+    </div>
+    <div class="form-field">
+      <label>Password / PIN</label>
+      <input type="password" id="login-pin" placeholder="Masukkan password..." autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()">
+    </div>
+    <label class="checklist" style="margin:6px 0 12px;">
+      <input type="checkbox" id="login-remember" checked> Ingat saya di perangkat ini
+    </label>
+    <div id="login-error-msg" class="hidden" style="font-size:12px;color:var(--red);margin-bottom:10px;"></div>
+    <button type="button" class="primary" style="width:100%;height:40px;font-size:13.5px;" onclick="submitLogin()">Masuk</button>
+    <div style="font-size:11.5px;color:var(--t3);margin-top:12px;text-align:center;">
+      Akses akun tim dikelola oleh SPV melalui menu Kelola Tim.
+    </div>
+  </div>
+</div>
+
 <div class="app-header">
   <div>
     <h1>Task Manager IT — SPV Workspace</h1>
-    <div class="info">
+    <div class="info" id="header-subtitle">
       Data otomatis tersimpan di browser (anti-hilang saat refresh).
       Hubungkan <b>Cloud Sync (Firebase)</b> untuk sinkronisasi real-time antar perangkat.
     </div>
   </div>
   <div class="header-actions">
+    <span id="auth-user-badge" class="pic-badge team-only-badge" style="height:36px;padding:0 10px;"></span>
     <button type="button" class="ghost" id="btn-theme" onclick="toggleTheme()" title="Ganti Mode Terang / Gelap">Mode: Gelap</button>
     <button class="ghost" id="btn-cloud-sync" onclick="bukaModalCloud()" title="Pengaturan sinkronisasi real-time ke Firebase Firestore">Cloud Sync: OFF</button>
     <button class="ghost" id="btn-panduan" onclick="bukaModalPanduan()" title="Buka Buku Panduan penggunaan Task Manager">Buku Panduan</button>
     <div class="menu-wrap">
       <button class="ghost" id="btn-header-menu" onclick="toggleHeaderMenu(event)">Menu</button>
       <div class="menu-dropdown hidden" id="header-menu-dropdown">
+        <div id="menu-user-info" style="padding:8px 12px;font-size:12px;font-weight:600;color:var(--t2);border-bottom:1px solid var(--line);"></div>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); bukaModalCloud()">Pengaturan Cloud (Firebase)</button>
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); bukaModalTim()">Kelola Tim</button>
         <button type="button" class="menu-item" id="btn-lock" onclick="toggleLock()">Kunci Data: OFF</button>
@@ -34,8 +59,11 @@
         <button type="button" class="menu-item" onclick="tutupHeaderMenu(); document.getElementById('file-import').click()">Import JSON</button>
         <div class="menu-sep"></div>
         <button type="button" class="menu-item danger-item" onclick="tutupHeaderMenu(); resetSemua()">Reset Semua Data</button>
+        <div class="menu-sep"></div>
+        <button type="button" class="menu-item danger-item" onclick="tutupHeaderMenu(); logoutAuth()">Keluar / Ganti Akun</button>
       </div>
     </div>
+    <button type="button" class="danger team-only-btn" id="btn-logout" onclick="logoutAuth()" title="Keluar atau ganti akun">Keluar</button>
   </div>
 </div>
 
@@ -2638,47 +2666,48 @@
   <div id="list-selesai"></div>
 </div>
 
+<div id="panel-team-view" class="panel hidden"></div>
 <div id="print-tim-area" class="print-only-area"></div>
 <input type="file" id="file-import" accept=".json" style="display:none" onchange="importJson(event)">
 <div class="saved-flash" id="saved-flash">Tersimpan otomatis di browser</div>
 
 <!-- MODAL KELOLA TIM -->
 <div class="modal-backdrop hidden" id="modal-tim" onclick="if(event.target===this) tutupModalTim()">
-  <div class="modal-box">
+  <div class="modal-box" style="max-width:860px;width:95vw;">
     <div class="modal-head">
-      <h2>Kelola Anggota Tim</h2>
+      <h2>Kelola Anggota Tim &amp; Akun Login</h2>
       <button class="ghost small" onclick="tutupModalTim()">Tutup</button>
     </div>
-    <div id="modal-tim-list">
-    <div class="team-row">
-      <input type="color" value="#7c9eff" onchange="updateAnggotaTim('spv','warna',this.value)">
-      <input type="text" value="Saya" onchange="updateAnggotaTim('spv','nama',this.value)" placeholder="Nama">
-      <input type="text" value="Staff IT" onchange="updateAnggotaTim('spv','role',this.value)" placeholder="Role">
-      <button class="danger small" onclick="hapusAnggotaTim('spv')" title="Hapus">X</button>
-    </div>
-  
-    <div class="team-row">
-      <input type="color" value="#5dd39e" onchange="updateAnggotaTim('tim1','warna',this.value)">
-      <input type="text" value="Mahen" onchange="updateAnggotaTim('tim1','nama',this.value)" placeholder="Nama">
-      <input type="text" value="Staff IT Project" onchange="updateAnggotaTim('tim1','role',this.value)" placeholder="Role">
-      <button class="danger small" onclick="hapusAnggotaTim('tim1')" title="Hapus">X</button>
-    </div>
-  
-    <div class="team-row">
-      <input type="color" value="#e5b567" onchange="updateAnggotaTim('tim2','warna',this.value)">
-      <input type="text" value="Fajar" onchange="updateAnggotaTim('tim2','nama',this.value)" placeholder="Nama">
-      <input type="text" value="Staff IT Project 2" onchange="updateAnggotaTim('tim2','role',this.value)" placeholder="Role">
-      <button class="danger small" onclick="hapusAnggotaTim('tim2')" title="Hapus">X</button>
-    </div>
-  </div>
-    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+    <div style="font-size:12px;color:var(--t3);margin-bottom:10px;">Atur nama, role, username login, password, dan hak akses (<b>SPV</b> = penuh, <b>Tim</b> = tampilan sederhana tugas sendiri). Kosongkan username/password bila akun belum diaktifkan.</div>
+    <div id="modal-tim-list" style="overflow-x:auto;"></div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);overflow-x:auto;">
       <div style="font-size:12.5px;color:var(--t2);margin-bottom:8px;font-weight:600;">Tambah Anggota Baru</div>
-      <div class="team-row" style="border-bottom:none;">
+      <div class="team-row team-account-row" style="border-bottom:none;">
         <input type="color" id="tim-baru-warna" value="#b49dff">
-        <input type="text" id="tim-baru-nama" placeholder="Nama (mis: Budi)">
-        <input type="text" id="tim-baru-role" placeholder="Role (mis: Dev)">
+        <input type="text" id="tim-baru-nama" placeholder="Nama">
+        <input type="text" id="tim-baru-role" placeholder="Role">
+        <input type="text" id="tim-baru-username" placeholder="Username">
+        <input type="text" id="tim-baru-pin" placeholder="Password">
+        <select id="tim-baru-akses">
+          <option value="tim">Tim</option>
+          <option value="spv">SPV (Admin)</option>
+        </select>
         <button class="primary small" onclick="tambahAnggotaTim()">Tambah</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NOTIFIKASI REAL-TIME -->
+<div class="modal-backdrop hidden" id="modal-notif-realtime" onclick="if(event.target===this) tutupModalNotifRealtime()">
+  <div class="modal-box" style="max-width:540px;">
+    <div class="modal-head">
+      <h2 id="notif-rt-title">Notifikasi Real-Time</h2>
+      <button class="ghost small" onclick="tutupModalNotifRealtime()">Tutup</button>
+    </div>
+    <div id="notif-rt-body" style="max-height:55vh;overflow-y:auto;"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">
+      <button type="button" class="primary" onclick="tutupModalNotifRealtime()">Mengerti</button>
     </div>
   </div>
 </div>
@@ -3123,14 +3152,15 @@ PROYEK: [Nama Proyek atau Umum]
 </div>
 
 
-<script src="js/data.js?v=20261228b"></script>
-<script src="js/storage.js?v=20261228b"></script>
-<script src="js/utama.js?v=20261228b"></script>
-<script src="js/catatan-todo.js?v=20261228b"></script>
-<script src="js/timeline-selesai.js?v=20261228b"></script>
-<script src="js/laporan.js?v=20261228b"></script>
-<script src="js/wa.js?v=20261228b"></script>
-<script src="js/import-ai.js?v=20261228b"></script>
-<script src="js/app.js?v=20261228b"></script>
+<script src="js/data.js?v=20261228c"></script>
+<script src="js/storage.js?v=20261228c"></script>
+<script src="js/utama.js?v=20261228c"></script>
+<script src="js/catatan-todo.js?v=20261228c"></script>
+<script src="js/timeline-selesai.js?v=20261228c"></script>
+<script src="js/laporan.js?v=20261228c"></script>
+<script src="js/wa.js?v=20261228c"></script>
+<script src="js/import-ai.js?v=20261228c"></script>
+<script src="js/auth.js?v=20261228c"></script>
+<script src="js/app.js?v=20261228c"></script>
 </body>
 </html>
