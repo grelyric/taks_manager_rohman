@@ -985,10 +985,14 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding-bottom: 14px;
     margin-bottom: 10px;
     border-bottom: 1px solid var(--line);
+  }
+  .app-header > div:first-child {
+    flex: 1 1 280px;
+    min-width: 0;
   }
   .app-header .info {
     border-bottom: none;
@@ -999,7 +1003,9 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    justify-content: flex-end;
     flex-wrap: wrap;
+    margin-left: auto;
   }
 
   .workload-bar {
