@@ -67,7 +67,8 @@ function bukaTemplateWA(tipe, id1, id2) {
     semua_catatan: 'Template WA — Semua Catatan',
     timeline: 'Template WA — Timeline & Jadwal',
     laporan: 'Template WA — Laporan Atasan',
-    selesai_pic: 'Template WA — Tugas Selesai'
+    selesai_pic: 'Template WA — Tugas Selesai',
+    team_selesai: 'Template WA — Laporan Tugas Selesai Saya'
   };
   document.getElementById('wa-modal-title').textContent = titleMap[tipe] || 'Template Pesan WhatsApp';
   const isUtama = tipe === 'utama';
@@ -503,15 +504,23 @@ function generateTemplateWA() {
         text += '\n' + items.map((x, i) => fmtLine(x, i, false)).join('\n');
       }
     }
-  } else if (tipe === 'selesai_pic') {
-    const picFilter = id1 || '';
-    const items = getSelesaiFiltered(picFilter === 'Tanpa PIC' ? '__none' : picFilter);
+  } else if (tipe === 'selesai_pic' || tipe === 'team_selesai') {
+    const isTeamSelf = tipe === 'team_selesai';
+    const user = isTeamSelf ? getCurrentAuthUser() : null;
+    const picFilter = isTeamSelf ? (user?.nama || '') : (id1 || '');
+    const items = isTeamSelf
+      ? getTeamDoneFiltered(user)
+      : getSelesaiFiltered(picFilter === 'Tanpa PIC' ? '__none' : picFilter);
     const labelPic = picFilter ? (picFilter === '__none' ? 'Tanpa PIC' : picFilter) : 'Semua PIC';
-    const dari = document.getElementById('selesai-dari')?.value || '';
-    const sampai = document.getElementById('selesai-sampai')?.value || '';
-    const labelPeriode = (dari || sampai)
-      ? `${dari ? formatTglPendek(dari) : '...'} - ${sampai ? formatTglPendek(sampai) : '...'}`
-      : 'Semua Waktu';
+    const labelPeriode = isTeamSelf
+      ? getTeamDonePeriodLabel()
+      : (() => {
+          const dari = document.getElementById('selesai-dari')?.value || '';
+          const sampai = document.getElementById('selesai-sampai')?.value || '';
+          return (dari || sampai)
+            ? `${dari ? formatTglPendek(dari) : '...'} - ${sampai ? formatTglPendek(sampai) : '...'}`
+            : 'Semua Waktu';
+        })();
 
     if (gaya === 'ringkas') {
       text = `*Tugas Selesai (${labelPic} — ${labelPeriode})*\nTotal: ${items.length} tugas\n\n`;
@@ -519,9 +528,13 @@ function generateTemplateWA() {
         ? items.map((s, i) => `${i + 1}. ${s.teks} (${s.proyek || '-'} | ${getSelesaiPicName(s)} | ${formatTglPendek(s.tanggal)})`).join('\n')
         : '(Belum ada tugas selesai)';
     } else if (gaya === 'delegasi') {
-      text = picFilter && picFilter !== '__none'
-        ? `Halo *${labelPic}*, berikut rekap tugas yang sudah selesai dikerjakan:\n`
-        : `Halo tim, berikut rekap tugas yang sudah selesai dikerjakan:\n`;
+      if (isTeamSelf) {
+        text = `Berikut laporan tugas yang sudah selesai saya kerjakan (*${labelPic}*):\n`;
+      } else {
+        text = picFilter && picFilter !== '__none'
+          ? `Halo *${labelPic}*, berikut rekap tugas yang sudah selesai dikerjakan:\n`
+          : `Halo tim, berikut rekap tugas yang sudah selesai dikerjakan:\n`;
+      }
       text += `Periode: ${labelPeriode} | Total: ${items.length} tugas\n\n`;
       if (!items.length) {
         text += '(Belum ada tugas selesai)';
@@ -533,7 +546,7 @@ function generateTemplateWA() {
           if (s.detail) text += `   Detail: ${s.detail.replace(/\n+/g, '; ')}\n`;
           if (s.catatan) text += `   Catatan: ${s.catatan}\n`;
         });
-        text += `\nTerima kasih atas kerja samanya!`;
+        text += isTeamSelf ? `\nTerima kasih.` : `\nTerima kasih atas kerja samanya!`;
       }
     } else {
       const withDl = items.filter(s => s.deadline);

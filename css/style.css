@@ -2537,6 +2537,111 @@
     font-size: 12.5px;
     margin: 0;
   }
+  .atur-pic-info {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: 6px;
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    background: rgba(124, 158, 255, 0.08);
+    border: 1px solid rgba(124, 158, 255, 0.25);
+    font-size: 12px;
+    color: var(--t2);
+    line-height: 1.4;
+  }
+  .atur-pic-info .atur-pic-btn {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 8px;
+    margin: 0;
+    font-size: 11.5px;
+  }
+  .team-done-section {
+    margin-top: 22px;
+  }
+  .team-done-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .team-done-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .team-done-actions button {
+    margin: 0;
+  }
+  .team-done-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .team-done-filters input[type="text"] {
+    flex: 1 1 200px;
+    min-width: 170px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 12px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    box-sizing: border-box;
+  }
+  .team-done-date-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    color: var(--t3);
+    box-sizing: border-box;
+  }
+  .team-done-date-wrap input[type="date"] {
+    width: auto;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 2px;
+    margin: 0;
+    border: none;
+    background: transparent;
+    font-size: 12.5px;
+    line-height: 1.3;
+    color: var(--t1);
+    box-sizing: border-box;
+  }
+  .team-done-date-wrap input[type="date"]:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .team-done-filters select {
+    width: auto;
+    min-width: 150px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 28px 0 12px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    box-sizing: border-box;
+  }
+  .team-done-filters button {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 14px;
+    margin: 0;
+  }
   .team-done-list {
     display: flex;
     flex-direction: column;
@@ -2546,16 +2651,67 @@
   .team-done-item {
     display: flex;
     justify-content: space-between;
+    align-items: flex-start;
     gap: 10px;
     flex-wrap: wrap;
-    padding: 8px 12px;
+    padding: 9px 12px;
     background: var(--bg-card);
     border: 1px solid var(--line);
     border-radius: var(--r-sm);
     font-size: 12.5px;
     color: var(--t2);
   }
+  .team-done-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .team-done-note {
+    width: 100%;
+    font-size: 11.5px;
+    color: var(--t3);
+  }
+  .team-done-meta {
+    font-size: 11.5px;
+    color: var(--t3);
+    white-space: nowrap;
+  }
   @media (max-width: 768px) {
+    .team-done-header {
+      align-items: stretch;
+    }
+    .team-done-actions {
+      width: 100%;
+    }
+    .team-done-actions button {
+      flex: 1 1 0;
+      height: 38px;
+      min-height: 38px;
+    }
+    .team-done-filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .team-done-filters input[type="text"],
+    .team-done-filters select,
+    .team-done-filters button {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-width: 0;
+    }
+    .team-done-date-wrap {
+      width: 100%;
+      min-width: 0;
+      justify-content: space-between;
+    }
+    .team-done-date-wrap input[type="date"] {
+      flex: 1;
+      min-width: 0;
+    }
     body.team-mode .team-only-badge {
       grid-column: 1 / -1;
       justify-content: center;

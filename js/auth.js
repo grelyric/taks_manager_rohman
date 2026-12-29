@@ -5,6 +5,8 @@ const AUTH_SESSION_KEY = 'task_manager_it_auth_v1';
 const SEEN_TASKS_KEY_PREFIX = 'task_manager_it_seen_';
 let currentAuthMemberId = null;
 let teamFilterMode = 'aktif';
+let teamDoneShowAll = false;
+let teamDoneFilter = { dari: '', sampai: '', proyek: '', q: '' };
 let prevSpvStatusMap = null;
 let prevTeamTaskSet = null;
 
@@ -203,7 +205,11 @@ function renderTeamView() {
     filtered = myTasks.filter(x => x.t.status === 'blocked');
   }
 
-  const myDone = db.selesai.filter(s => s.pic === user.id || s.picNama === user.nama).slice(0, 10);
+  const myDoneAll = getTeamDoneAll(user);
+  const myDoneFiltered = getTeamDoneFiltered(user);
+  const myDone = teamDoneShowAll ? myDoneFiltered : myDoneFiltered.slice(0, 10);
+  const doneProjects = [...new Set(myDoneAll.map(s => s.proyek).filter(Boolean))].sort();
+  const hasDoneFilter = !!(teamDoneFilter.dari || teamDoneFilter.sampai || teamDoneFilter.proyek || teamDoneFilter.q);
 
   const teamStatusOpts = (sel) => STATUS_LIST
     .filter(s => s.key !== 'main' || sel === 'main')
@@ -264,20 +270,150 @@ function renderTeamView() {
       }).join('') : '<div class="empty">Tidak ada tugas pada filter ini.</div>'}
     </div>
 
-    ${myDone.length ? `
+    ${myDoneAll.length ? `
       <div class="team-done-section">
-        <div class="section-title" style="margin-top:20px;">Riwayat Selesai Terbaru (${myDone.length})</div>
-        <div class="team-done-list">
-          ${myDone.map((s, i) => `
-            <div class="team-done-item">
-              <span>${i + 1}. ${esc(s.teks)}</span>
-              <span style="font-size:11.5px;color:var(--t3);">${esc(s.proyek || '-')} • ${formatTglPendek(s.tanggal)}</span>
-            </div>
-          `).join('')}
+        <div class="team-done-header">
+          <div class="section-title" style="margin:0;">Riwayat Selesai Terbaru (${myDoneFiltered.length}${hasDoneFilter ? ` dari ${myDoneAll.length}` : ''})</div>
+          <div class="team-done-actions">
+            <button type="button" class="success small" onclick="bukaTemplateWA('team_selesai')">Kirim WA</button>
+            <button type="button" class="primary small" onclick="cetakTeamDone()">Save PDF</button>
+          </div>
         </div>
+        <div class="team-done-filters">
+          <input type="text" id="team-done-search" placeholder="Cari tugas, proyek, atau catatan..." value="${esc(teamDoneFilter.q)}" oninput="setTeamDoneFilter('q', this.value)">
+          <label class="team-done-date-wrap">
+            <span>Dari</span>
+            <input type="date" value="${esc(teamDoneFilter.dari)}" onchange="setTeamDoneFilter('dari', this.value)">
+          </label>
+          <label class="team-done-date-wrap">
+            <span>Sampai</span>
+            <input type="date" value="${esc(teamDoneFilter.sampai)}" onchange="setTeamDoneFilter('sampai', this.value)">
+          </label>
+          <select onchange="setTeamDoneFilter('proyek', this.value)">
+            <option value="">Semua Proyek</option>
+            ${doneProjects.map(pr => `<option value="${esc(pr)}" ${teamDoneFilter.proyek === pr ? 'selected' : ''}>${esc(pr)}</option>`).join('')}
+          </select>
+          ${hasDoneFilter ? `<button type="button" class="ghost small" onclick="resetTeamDoneFilter()">Reset</button>` : ''}
+        </div>
+        <div class="team-done-list">
+          ${myDone.length ? myDone.map((s, i) => {
+            const onTimeBadge = s.deadline
+              ? (s.tanggal <= s.deadline ? '<span class="badge green">Tepat Waktu</span>' : '<span class="badge red">Lewat Deadline</span>')
+              : '';
+            return `
+              <div class="team-done-item">
+                <div class="team-done-main">
+                  <span>${i + 1}. ${esc(s.teks)}</span>
+                  ${onTimeBadge}
+                  ${s.catatan ? `<div class="team-done-note">Catatan: ${esc(s.catatan)}</div>` : ''}
+                </div>
+                <span class="team-done-meta">${esc(s.proyek || '-')} • ${formatTglPendek(s.tanggal)}</span>
+              </div>
+            `;
+          }).join('') : '<div class="empty">Tidak ada riwayat selesai yang cocok dengan filter.</div>'}
+        </div>
+        ${myDoneFiltered.length > 10 ? `
+          <div class="show-more-wrap">
+            <button type="button" class="ghost small" onclick="toggleTeamDoneShowAll()">
+              ${teamDoneShowAll ? 'Tampilkan 10 Terbaru' : `See All (${myDoneFiltered.length - 10} lainnya)`}
+            </button>
+          </div>
+        ` : ''}
       </div>
     ` : ''}
   `;
+}
+
+function getTeamDoneAll(user) {
+  if (!user) return [];
+  return db.selesai
+    .filter(s => s.pic === user.id || s.picNama === user.nama)
+    .slice()
+    .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
+}
+
+function getTeamDoneFiltered(user) {
+  const q = (teamDoneFilter.q || '').trim().toLowerCase();
+  return getTeamDoneAll(user).filter(s => {
+    if (teamDoneFilter.dari && (s.tanggal || '') < teamDoneFilter.dari) return false;
+    if (teamDoneFilter.sampai && (s.tanggal || '') > teamDoneFilter.sampai) return false;
+    if (teamDoneFilter.proyek && (s.proyek || '') !== teamDoneFilter.proyek) return false;
+    if (!q) return true;
+    return [s.teks, s.proyek, s.detail, s.catatan].some(v => (v || '').toLowerCase().includes(q));
+  });
+}
+
+function getTeamDonePeriodLabel() {
+  if (!teamDoneFilter.dari && !teamDoneFilter.sampai) return 'Semua Waktu';
+  return `${teamDoneFilter.dari ? formatTglPendek(teamDoneFilter.dari) : '...'} - ${teamDoneFilter.sampai ? formatTglPendek(teamDoneFilter.sampai) : '...'}`;
+}
+
+function setTeamDoneFilter(field, value) {
+  teamDoneFilter[field] = value || '';
+  const isSearch = field === 'q';
+  const selStart = isSearch ? document.getElementById('team-done-search')?.selectionStart : null;
+  renderTeamView();
+  if (isSearch) {
+    const el = document.getElementById('team-done-search');
+    if (el) {
+      el.focus();
+      if (typeof selStart === 'number') el.setSelectionRange(selStart, selStart);
+    }
+  }
+}
+
+function resetTeamDoneFilter() {
+  teamDoneFilter = { dari: '', sampai: '', proyek: '', q: '' };
+  renderTeamView();
+}
+
+function toggleTeamDoneShowAll() {
+  teamDoneShowAll = !teamDoneShowAll;
+  renderTeamView();
+}
+
+function cetakTeamDone() {
+  const user = getCurrentAuthUser();
+  const area = document.getElementById('print-tim-area');
+  if (!user || !area) return;
+
+  const items = getTeamDoneFiltered(user);
+  const labelPeriode = getTeamDonePeriodLabel();
+  const labelProyek = teamDoneFilter.proyek || 'Semua Proyek';
+
+  let html = `<div class="print-header">
+    <div class="print-title">LAPORAN TUGAS SELESAI — ${esc(user.nama.toUpperCase())}</div>
+    <div class="print-meta">Role: <b>${esc(user.role || 'Anggota Tim IT')}</b> | Periode: <b>${labelPeriode}</b> | Proyek: <b>${esc(labelProyek)}</b> | Total: <b>${items.length} tugas</b> | Dicetak: <b>${formatTanggal(todayStr())}</b></div>
+  </div>`;
+
+  if (!items.length) {
+    html += '<div class="empty">Tidak ada tugas selesai pada filter yang dipilih.</div>';
+  } else {
+    html += `<div class="report-table-wrap"><table class="report-table">
+      <thead><tr><th style="width:34px;">No</th><th>Tanggal Selesai</th><th>Proyek</th><th>Tugas</th><th>Ketepatan</th><th>Catatan / Detail</th></tr></thead>
+      <tbody>${items.map((s, idx) => {
+        const ket = s.deadline
+          ? (s.tanggal <= s.deadline ? '<span class="badge green">Tepat Waktu</span>' : '<span class="badge red">Lewat Deadline</span>')
+          : '-';
+        const extra = [s.detail, s.catatan].filter(Boolean).join(' | ');
+        return `<tr>
+          <td>${idx + 1}</td>
+          <td>${s.tanggal ? formatTglPendek(s.tanggal) : '-'}</td>
+          <td>${esc(s.proyek || '-')}</td>
+          <td>${esc(s.teks)}</td>
+          <td>${ket}</td>
+          <td>${esc(extra || '-')}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+  }
+
+  area.innerHTML = html;
+  document.body.classList.add('printing-tim');
+  const cleanup = () => { document.body.classList.remove('printing-tim'); };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  window.print();
+  setTimeout(cleanup, 1200);
 }
 
 function teamSetTaskStatus(proyekId, tugasId, status) {

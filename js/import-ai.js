@@ -113,14 +113,14 @@ function parseAnalisaAIText(rawText) {
 
     if (mTugasPrefix) {
       flush();
-      cur = { teks: mTugasPrefix[1], detail: '', prioritas: 'biasa', targetDurasi: '', targetSatuan: 'menit', catatan: '', pic: '', checked: true };
+      cur = { teks: mTugasPrefix[1], detail: '', prioritas: 'biasa', targetDurasi: '', targetSatuan: 'menit', includeTiming: true, catatan: '', pic: '', checked: true };
       lastField = 'teks';
       continue;
     }
 
     if (mNumbered && !/^(DETAIL|SOLUSI|PROBLEM|PRIORITAS|ESTIMASI|DURASI|WAKTU|CATATAN|KENDALA)\s*:/i.test(mNumbered[2])) {
       flush();
-      cur = { teks: mNumbered[2].replace(/^TUGAS\s*:\s*/i, ''), detail: '', prioritas: 'biasa', targetDurasi: '', targetSatuan: 'menit', catatan: '', pic: '', checked: true };
+      cur = { teks: mNumbered[2].replace(/^TUGAS\s*:\s*/i, ''), detail: '', prioritas: 'biasa', targetDurasi: '', targetSatuan: 'menit', includeTiming: true, catatan: '', pic: '', checked: true };
       lastField = 'teks';
       continue;
     }
@@ -171,12 +171,32 @@ function parseAnalisaAIText(rawText) {
 function prosesPreviewImportAI() {
   const raw = document.getElementById('ai-raw-input')?.value || '';
   const res = parseAnalisaAIText(raw);
+  const globalInclude = document.getElementById('ai-include-timing')?.checked ?? true;
   aiDetectedProject = res.proyekNama;
-  aiParsedTasks = res.tasks;
+  aiParsedTasks = res.tasks.map(t => ({ ...t, includeTiming: globalInclude }));
 
   const newNamaEl = document.getElementById('ai-new-proyek-nama');
   if (newNamaEl && res.proyekNama && !newNamaEl.value.trim()) {
     newNamaEl.value = res.proyekNama;
+  }
+  renderAiImportPreview();
+}
+
+function onAiIncludeTimingChange() {
+  const checked = document.getElementById('ai-include-timing')?.checked ?? true;
+  aiParsedTasks.forEach(t => { t.includeTiming = checked; });
+  renderAiImportPreview();
+}
+
+function onAiTaskTimingToggle(idx, checked) {
+  if (!aiParsedTasks[idx]) return;
+  aiParsedTasks[idx].includeTiming = checked;
+  const masterEl = document.getElementById('ai-include-timing');
+  if (masterEl) {
+    const withDur = aiParsedTasks.filter(t => t.targetDurasi);
+    if (withDur.length) {
+      masterEl.checked = withDur.every(t => t.includeTiming);
+    }
   }
   renderAiImportPreview();
 }
@@ -205,9 +225,16 @@ function renderAiImportPreview() {
           <input type="checkbox" ${t.checked ? 'checked' : ''} onchange="aiParsedTasks[${idx}].checked = this.checked">
           <div style="flex:1;min-width:0;">
             <div style="font-weight:600;color:var(--t1);font-size:14px;line-height:1.45;">${esc(t.teks)}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
               ${prioBadge(t.prioritas)}
-              ${t.targetDurasi ? `<span class="badge blue">Estimasi: ${esc(t.targetDurasi)} ${t.targetSatuan}</span>` : ''}
+              ${t.targetDurasi ? (() => {
+                const jamEst = hitungTargetJamOtomatis(t.targetDurasi, t.targetSatuan);
+                const jamTxt = jamEst ? ` → selesai ~${jamEst}` : '';
+                return `<label class="checklist" style="margin:0;gap:5px;cursor:pointer;" onclick="event.stopPropagation()">
+                  <input type="checkbox" ${t.includeTiming ? 'checked' : ''} onchange="onAiTaskTimingToggle(${idx}, this.checked)">
+                  <span class="badge ${t.includeTiming ? 'blue' : 'gray'}" style="${t.includeTiming ? '' : 'text-decoration:line-through;opacity:0.7;'}">Estimasi: ${esc(t.targetDurasi)} ${t.targetSatuan}${jamTxt}</span>
+                </label>`;
+              })() : ''}
             </div>
             ${t.detail ? `<div style="font-size:13px;color:var(--t2);margin-top:7px;line-height:1.55;"><b>Detail:</b> ${esc(t.detail)}</div>` : ''}
             ${t.catatan ? `<div style="font-size:12.5px;color:var(--amber);margin-top:5px;line-height:1.45;"><b>Catatan:</b> ${esc(t.catatan)}</div>` : ''}
@@ -240,7 +267,8 @@ function konfirmasiImportAI() {
   }
 
   dipilih.forEach(item => {
-    const targetJam = item.targetDurasi ? hitungTargetJamOtomatis(item.targetDurasi, item.targetSatuan) : '';
+    const useTiming = !!item.includeTiming && !!item.targetDurasi;
+    const targetJam = useTiming ? hitungTargetJamOtomatis(item.targetDurasi, item.targetSatuan) : '';
     targetProyek.tugas.push({
       id: uid(),
       teks: item.teks,
@@ -251,8 +279,8 @@ function konfirmasiImportAI() {
       pic: item.pic || '',
       mulai: '',
       deadline: '',
-      targetDurasi: item.targetDurasi || '',
-      targetSatuan: item.targetSatuan === 'jam' ? 'jam' : 'menit',
+      targetDurasi: useTiming ? item.targetDurasi : '',
+      targetSatuan: useTiming && item.targetSatuan === 'jam' ? 'jam' : 'menit',
       targetJam,
       catatan: item.catatan || '',
       detail: item.detail || '',

@@ -2871,7 +2871,8 @@
       </div>
       <div class="form-field">
         <label>PIC / Penanggung Jawab</label>
-        <select id="atur-pic"><option value="" selected="">— Pilih PIC —</option><option value="spv">Rohman</option><option value="tim1">Mahen</option><option value="tim2">Fajar</option></select>
+        <select id="atur-pic" onchange="updateAturPicInfo()"><option value="" selected="">— Pilih PIC —</option><option value="spv">Rohman</option><option value="tim1">Mahen</option><option value="tim2">Fajar</option></select>
+        <div id="atur-pic-info" class="atur-pic-info"></div>
       </div>
       <div class="form-field" style="justify-content:flex-end;">
         <label class="checklist" style="margin-top:0;height:36px;">
@@ -2884,7 +2885,7 @@
       </div>
       <div class="form-field">
         <label>Deadline</label>
-        <input type="date" id="atur-deadline">
+        <input type="date" id="atur-deadline" onchange="updateAturPicInfo()">
       </div>
       <div class="form-field">
         <label>Target Lama Selesai</label>
@@ -3040,7 +3041,13 @@
         <textarea id="ai-raw-input" rows="5" placeholder="Tempel output dari Gemini/AI di sini (format PROYEK, TUGAS, DETAIL, PRIORITAS, ESTIMASI, CATATAN)..."></textarea>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:12.5px;color:var(--t3);">Preview Tugas (Anda bisa langsung tentukan PIC sebelum memasukkan):</span>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:12.5px;color:var(--t3);">Preview Tugas (Anda bisa langsung tentukan PIC sebelum memasukkan):</span>
+          <label class="checklist" style="margin:0;gap:7px;cursor:pointer;font-size:12.5px;color:var(--t2);">
+            <input type="checkbox" id="ai-include-timing" checked onchange="onAiIncludeTimingChange()">
+            <span>Sertakan waktu pengerjaan &amp; jam selesai (Estimasi AI)</span>
+          </label>
+        </div>
         <button type="button" class="primary small" onclick="prosesPreviewImportAI()">Proses &amp; Preview</button>
       </div>
       <div id="ai-import-preview" class="ai-preview-list"></div>

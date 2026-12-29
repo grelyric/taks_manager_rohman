@@ -65,14 +65,90 @@ function setTaskDeadline(refId, val) {
   renderAll();
 }
 
-function hitungTargetJamOtomatis(durasi, satuan) {
+function hitungTargetJamOtomatis(durasi, satuan, baseJamStr) {
   const n = parseInt(durasi, 10);
   if (isNaN(n) || n <= 0) return '';
   const menit = satuan === 'jam' ? n * 60 : n;
-  const target = new Date(Date.now() + menit * 60000);
+  let baseMs = Date.now();
+  if (baseJamStr && /^\d{2}:\d{2}$/.test(baseJamStr)) {
+    const [bh, bm] = baseJamStr.split(':').map(Number);
+    const d = new Date();
+    d.setHours(bh, bm, 0, 0);
+    baseMs = d.getTime();
+  }
+  const target = new Date(baseMs + menit * 60000);
   const hh = String(target.getHours()).padStart(2, '0');
   const mm = String(target.getMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
+}
+
+function getPicLatestTargetJam(picId, refDate, excludeTaskId) {
+  if (!picId) return { activeCount: 0, latestJam: '', latestTaskName: '' };
+  const targetDate = refDate || todayStr();
+  let activeCount = 0;
+  let latestJam = '';
+  let latestTaskName = '';
+
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      if (t.status === 'main' || t.id === excludeTaskId) return;
+      if (t.pic !== picId) return;
+      activeCount++;
+      const tDate = t.deadline || '';
+      if (tDate && tDate !== targetDate) return;
+      if (t.targetJam && /^\d{2}:\d{2}$/.test(t.targetJam)) {
+        if (!latestJam || t.targetJam > latestJam) {
+          latestJam = t.targetJam;
+          latestTaskName = t.teks || '';
+        }
+      }
+    });
+  });
+
+  return { activeCount, latestJam, latestTaskName };
+}
+
+function updateAturPicInfo() {
+  const box = document.getElementById('atur-pic-info');
+  const picId = document.getElementById('atur-pic')?.value || '';
+  if (!box) return;
+  if (!picId) {
+    box.innerHTML = '';
+    box.style.display = 'none';
+    return;
+  }
+
+  const picObj = getPicInfo(picId);
+  const picNama = picObj ? picObj.nama : 'PIC';
+  const refDate = document.getElementById('atur-deadline')?.value || todayStr();
+  const info = getPicLatestTargetJam(picId, refDate, aturRefId);
+  const dateLabel = refDate === todayStr() ? 'hari ini' : formatTglPendek(refDate);
+
+  box.style.display = 'flex';
+  if (!info.activeCount) {
+    box.innerHTML = `<span>${esc(picNama)} belum ada tugas aktif.</span>`;
+    return;
+  }
+  if (!info.latestJam) {
+    box.innerHTML = `<span>${esc(picNama)} punya <b>${info.activeCount}</b> tugas aktif • Belum ada target jam selesai (${dateLabel}).</span>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <span>${esc(picNama)} punya <b>${info.activeCount}</b> tugas aktif • Jam terakhir (${dateLabel}): <b>${info.latestJam}</b></span>
+    <button type="button" class="ghost small atur-pic-btn" onclick="setTargetJamSetelah('${info.latestJam}')">+ Durasi dari ${info.latestJam}</button>
+  `;
+}
+
+function setTargetJamSetelah(baseJam) {
+  const durEl = document.getElementById('atur-target-durasi');
+  const satEl = document.getElementById('atur-target-satuan');
+  const jamEl = document.getElementById('atur-target-jam');
+  if (!jamEl) return;
+  const dur = durEl?.value || '';
+  const sat = satEl?.value || 'menit';
+  const nextJam = hitungTargetJamOtomatis(dur, sat, baseJam);
+  jamEl.value = nextJam || baseJam;
 }
 
 function onAturTargetLamaChange() {
@@ -1290,6 +1366,7 @@ function bukaModalAtur(refId) {
   document.getElementById('atur-detail').value = t.detail || '';
   document.getElementById('atur-catatan').value = t.catatan || '';
   document.getElementById('atur-infogrup').checked = !!t.infoGrup;
+  updateAturPicInfo();
   document.getElementById('modal-atur').classList.remove('hidden');
 }
 
