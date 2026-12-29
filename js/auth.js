@@ -172,6 +172,9 @@ function applyAuthUI() {
       subtitle.innerHTML = `Data otomatis tersimpan di browser (anti-hilang saat refresh). Hubungkan <b>Cloud Sync (Firebase)</b> untuk sinkronisasi real-time antar perangkat.`;
     }
   }
+  if (typeof refreshChatAuthState === 'function') {
+    refreshChatAuthState();
+  }
 }
 
 function setTeamFilter(mode) {

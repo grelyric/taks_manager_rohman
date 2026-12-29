@@ -403,6 +403,10 @@ async function initCloudSync() {
     cloudReady = true;
     allowCloudPush = false;
 
+    if (typeof initChatCloudSync === 'function') {
+      initChatCloudSync();
+    }
+
     cloudUnsub = docRef.onSnapshot(async (snap) => {
       if (!snap.exists) {
         // Dokumen cloud belum ada: izinkan push dan unggah state saat ini sebagai data awal

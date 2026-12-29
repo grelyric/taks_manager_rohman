@@ -41,6 +41,9 @@
   </div>
   <div class="header-actions">
     <span id="auth-user-badge" class="pic-badge team-only-badge" style="height:36px;padding:0 10px;"></span>
+    <button type="button" class="ghost chat-header-btn" id="btn-chat-open" onclick="bukaModalChat()" title="Buka Perpesanan Tim &amp; SPV">
+      Pesan <span class="chat-unread-badge hidden" id="chat-unread-badge">0</span>
+    </button>
     <button type="button" class="ghost" id="btn-theme" onclick="toggleTheme()" title="Ganti Mode Terang / Gelap">Mode: Gelap</button>
     <button class="ghost" id="btn-cloud-sync" onclick="bukaModalCloud()" title="Pengaturan sinkronisasi real-time ke Firebase Firestore">Cloud Sync: OFF</button>
     <button class="ghost" id="btn-panduan" onclick="bukaModalPanduan()" title="Buka Buku Panduan penggunaan Task Manager">Buku Panduan</button>
@@ -3159,6 +3162,30 @@ PROYEK: [Nama Proyek atau Umum]
 </div>
 
 
+<!-- MODAL PERPESANAN TIM & SPV -->
+<div class="modal-backdrop hidden" id="modal-chat" onclick="if(event.target===this) tutupModalChat()">
+  <div class="modal-box chat-modal-box">
+    <div class="modal-head" style="margin-bottom:10px;">
+      <h2>Perpesanan Tim &amp; SPV</h2>
+      <button type="button" class="ghost small" onclick="tutupModalChat()">Tutup</button>
+    </div>
+    <div id="chat-shell" class="chat-shell">
+      <div class="chat-sidebar">
+        <div class="chat-sidebar-title">Obrolan</div>
+        <div id="chat-room-list" class="chat-room-list"></div>
+      </div>
+      <div class="chat-main">
+        <div id="chat-room-header" class="chat-room-header"></div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-composer">
+          <textarea id="chat-input" rows="1" placeholder="Tulis pesan... (Enter untuk kirim)" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); kirimPesanChat(); }"></textarea>
+          <button type="button" class="primary" onclick="kirimPesanChat()">Kirim</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="js/data.js?v=20261228c"></script>
 <script src="js/storage.js?v=20261228c"></script>
 <script src="js/utama.js?v=20261228c"></script>
@@ -3167,6 +3194,7 @@ PROYEK: [Nama Proyek atau Umum]
 <script src="js/laporan.js?v=20261228c"></script>
 <script src="js/wa.js?v=20261228c"></script>
 <script src="js/import-ai.js?v=20261228c"></script>
+<script src="js/chat.js?v=20261229"></script>
 <script src="js/auth.js?v=20261228c"></script>
 <script src="js/app.js?v=20261228c"></script>
 </body>
