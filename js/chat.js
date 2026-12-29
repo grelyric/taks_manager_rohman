@@ -2,10 +2,12 @@
 // PERPESANAN REAL-TIME (GRUP BESAR & CHAT PRIVAT)
 // ============================================================
 const CHAT_STORAGE_KEY = 'task_manager_it_chats_v1';
+const CHAT_CLEARED_AT_KEY = 'task_manager_it_chat_cleared_at_v1';
 const CHAT_READ_KEY_PREFIX = 'task_manager_it_chat_read_';
 const CHAT_MAX_MESSAGES = 300;
 
 let chatMessages = [];
+let chatClearedAt = 0;
 let chatActiveRoomId = 'group:all';
 let chatMobilePane = 'list'; // 'list' | 'room'
 let chatCloudUnsub = null;
@@ -13,6 +15,21 @@ let chatApplyingRemote = false;
 
 function getChatRoomIdForDm(idA, idB) {
   return 'dm:' + [String(idA), String(idB)].sort().join('__');
+}
+
+function loadChatClearedAtLocal() {
+  try {
+    const v = Number(localStorage.getItem(CHAT_CLEARED_AT_KEY) || 0);
+    return isNaN(v) ? 0 : v;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function saveChatClearedAtLocal(ts) {
+  try {
+    localStorage.setItem(CHAT_CLEARED_AT_KEY, String(ts || 0));
+  } catch (e) {}
 }
 
 function loadChatMessagesLocal() {
@@ -102,6 +119,7 @@ function getUnreadCountForRoom(roomId, user, readMap) {
   const lastRead = readMap[roomId] || 0;
   return chatMessages.filter(m =>
     m.roomId === roomId &&
+    !m.deleted &&
     m.senderId !== user.id &&
     (m.createdAt || 0) > lastRead
   ).length;
@@ -203,6 +221,11 @@ function renderChatModal() {
   const msgBox = document.getElementById('chat-messages');
   if (!user || !shell || !sidebar || !header || !msgBox) return;
 
+  const clearBtn = document.getElementById('btn-chat-clear-all');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', typeof isSpvUser !== 'function' || !isSpvUser());
+  }
+
   shell.classList.toggle('mobile-show-room', chatMobilePane === 'room');
 
   const rooms = getChatRoomsForUser(user);
@@ -213,8 +236,9 @@ function renderChatModal() {
     const last = msgs[msgs.length - 1];
     const unread = getUnreadCountForRoom(r.id, user, readMap);
     const isActive = r.id === chatActiveRoomId;
+    const lastText = last ? (last.deleted ? 'Pesan telah dihapus' : last.text) : '';
     const preview = last
-      ? `${last.senderId === user.id ? 'Anda: ' : (r.type === 'group' ? last.senderName + ': ' : '')}${last.text}`
+      ? `${last.senderId === user.id ? 'Anda: ' : (r.type === 'group' ? last.senderName + ': ' : '')}${lastText}`
       : r.subtitle;
     const timeStr = last ? formatChatTime(last.createdAt) : '';
     const avatarTxt = r.type === 'group' ? 'GR' : (r.title || '?').slice(0, 2).toUpperCase();
@@ -267,10 +291,15 @@ function renderChatModal() {
     return `
       ${dateSep}
       <div class="chat-bubble-row ${isMe ? 'me' : 'other'}">
-        <div class="chat-bubble ${isMe ? 'me' : 'other'}">
+        <div class="chat-bubble ${isMe ? 'me' : 'other'} ${m.deleted ? 'is-deleted' : ''}">
           ${(!isMe && activeRoom.type === 'group') ? `<div class="chat-sender" style="color:${esc(senderColor)};">${esc(m.senderName || 'Anggota')}</div>` : ''}
-          <div class="chat-text">${esc(m.text).replace(/\n/g, '<br>')}</div>
-          <div class="chat-time">${esc(formatChatTime(m.createdAt))}</div>
+          ${m.deleted
+            ? `<div class="chat-deleted-text">Pesan telah dihapus</div>`
+            : `<div class="chat-text">${esc(m.text).replace(/\n/g, '<br>')}</div>`}
+          <div class="chat-bubble-foot">
+            ${(isMe && !m.deleted) ? `<button type="button" class="chat-msg-del" onclick="hapusPesanChat('${esc(m.id)}')" title="Hapus pesan ini">Hapus</button>` : ''}
+            <span class="chat-time">${esc(formatChatTime(m.createdAt))}</span>
+          </div>
         </div>
       </div>
     `;
@@ -315,6 +344,76 @@ function getChatDocRef() {
   return cloudDb.collection(CLOUD_COLLECTION).doc(getWorkspaceId() + '_chat');
 }
 
+async function hapusPesanChat(msgId) {
+  const user = getCurrentAuthUser();
+  if (!user || !msgId) return;
+  const target = chatMessages.find(m => m.id === msgId && m.senderId === user.id && !m.deleted);
+  if (!target) return;
+  if (!confirm('Hapus pesan ini? Pesan akan berubah menjadi "Pesan telah dihapus".')) return;
+
+  target.deleted = true;
+  target.deletedAt = Date.now();
+  target.text = '';
+  saveChatMessagesLocal(chatMessages);
+  updateChatUnreadBadge();
+  renderChatModal();
+  await pushChatToCloud();
+}
+
+function bukaModalClearChat() {
+  if (typeof isSpvUser !== 'function' || !isSpvUser()) return;
+  const errEl = document.getElementById('clear-chat-error');
+  const pwdEl = document.getElementById('clear-chat-password');
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  if (pwdEl) pwdEl.value = '';
+  document.getElementById('modal-clear-chat')?.classList.remove('hidden');
+  setTimeout(() => pwdEl?.focus(), 40);
+}
+
+function tutupModalClearChat() {
+  document.getElementById('modal-clear-chat')?.classList.add('hidden');
+}
+
+async function konfirmasiClearAllChat() {
+  const user = getCurrentAuthUser();
+  if (!user || typeof isSpvUser !== 'function' || !isSpvUser()) return;
+  const pwdEl = document.getElementById('clear-chat-password');
+  const errEl = document.getElementById('clear-chat-error');
+  const pwd = (pwdEl ? pwdEl.value : '').trim();
+
+  if (!pwd) {
+    if (errEl) {
+      errEl.textContent = 'Masukkan password SPV terlebih dahulu.';
+      errEl.classList.remove('hidden');
+    }
+    pwdEl?.focus();
+    return;
+  }
+
+  if (pwd !== (user.pin || '')) {
+    if (errEl) {
+      errEl.textContent = 'Password SPV salah. Penghapusan dibatalkan.';
+      errEl.classList.remove('hidden');
+    }
+    pwdEl?.focus();
+    return;
+  }
+
+  const now = Date.now();
+  chatClearedAt = now;
+  chatMessages = [];
+  saveChatClearedAtLocal(chatClearedAt);
+  saveChatMessagesLocal(chatMessages);
+  tutupModalClearChat();
+  updateChatUnreadBadge();
+  if (isChatModalOpen()) renderChatModal();
+  await pushChatToCloud();
+  showChatNoticeToast('Chat Dibersihkan', 'Semua riwayat pesan telah dihapus oleh SPV.');
+}
+
 async function pushChatToCloud() {
   const docRef = getChatDocRef();
   if (!docRef || typeof cloudReady === 'undefined' || !cloudReady) return;
@@ -322,6 +421,7 @@ async function pushChatToCloud() {
     await docRef.set({
       updatedAt: Date.now(),
       updatedBy: CLIENT_ID,
+      clearedAt: chatClearedAt || 0,
       messagesJson: JSON.stringify(chatMessages.slice(-CHAT_MAX_MESSAGES))
     });
   } catch (e) {
@@ -329,27 +429,53 @@ async function pushChatToCloud() {
   }
 }
 
-function applyRemoteChatMessages(remoteList) {
+function applyRemoteChatMessages(remoteList, remoteClearedAt) {
   if (!Array.isArray(remoteList)) return;
   const user = getCurrentAuthUser();
-  const existingIds = new Set(chatMessages.map(m => m.id));
+  const prevClearedAt = chatClearedAt || 0;
+  const nextClearedAt = Math.max(prevClearedAt, Number(remoteClearedAt) || 0);
+  const wasClearedRemotely = nextClearedAt > prevClearedAt;
+  chatClearedAt = nextClearedAt;
+  saveChatClearedAtLocal(chatClearedAt);
+
+  const existingMap = new Map();
+  chatMessages.forEach(m => { if (m && m.id) existingMap.set(m.id, m); });
   const newlyArrived = [];
 
   remoteList.forEach(m => {
-    if (m && m.id && !existingIds.has(m.id)) {
+    if (!m || !m.id) return;
+    if ((m.createdAt || 0) <= chatClearedAt) return;
+    const prev = existingMap.get(m.id);
+    if (!prev && !m.deleted) {
       newlyArrived.push(m);
     }
   });
 
-  // Gabungkan pesan lokal + remote berdasarkan id agar pesan offline tidak hilang
+  // Gabungkan pesan lokal + remote berdasarkan id agar pesan offline & status hapus tetap sinkron
   const mergedMap = new Map();
-  chatMessages.forEach(m => { if (m && m.id) mergedMap.set(m.id, m); });
-  remoteList.forEach(m => { if (m && m.id) mergedMap.set(m.id, m); });
+  chatMessages.forEach(m => {
+    if (m && m.id && (m.createdAt || 0) > chatClearedAt) mergedMap.set(m.id, m);
+  });
+  remoteList.forEach(m => {
+    if (!m || !m.id || (m.createdAt || 0) <= chatClearedAt) return;
+    const prev = mergedMap.get(m.id);
+    if (prev && (prev.deleted || m.deleted)) {
+      const deletedAt = Math.max(prev.deletedAt || 0, m.deletedAt || 0) || Date.now();
+      mergedMap.set(m.id, { ...prev, ...m, deleted: true, deletedAt, text: '' });
+    } else {
+      mergedMap.set(m.id, m);
+    }
+  });
+
   chatMessages = Array.from(mergedMap.values())
     .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
     .slice(-CHAT_MAX_MESSAGES);
 
   saveChatMessagesLocal(chatMessages);
+
+  if (wasClearedRemotely && user) {
+    showChatNoticeToast('Chat Dibersihkan', 'Semua riwayat pesan telah dibersihkan oleh SPV.');
+  }
 
   if (user && newlyArrived.length) {
     const visibleNew = newlyArrived.filter(m =>
@@ -394,7 +520,7 @@ function initChatCloudSync() {
       try {
         const parsed = JSON.parse(payload.messagesJson);
         chatApplyingRemote = true;
-        applyRemoteChatMessages(parsed);
+        applyRemoteChatMessages(parsed, payload.clearedAt || 0);
       } catch (e) {
         console.warn('Gagal parse chat cloud:', e);
       } finally {
@@ -407,7 +533,8 @@ function initChatCloudSync() {
 }
 
 function refreshChatAuthState() {
-  chatMessages = loadChatMessagesLocal();
+  chatClearedAt = loadChatClearedAtLocal();
+  chatMessages = loadChatMessagesLocal().filter(m => (m.createdAt || 0) > chatClearedAt);
   updateChatUnreadBadge();
   if (isChatModalOpen()) {
     renderChatModal();
@@ -415,6 +542,27 @@ function refreshChatAuthState() {
 }
 
 let chatToastTimer = null;
+
+function showChatNoticeToast(title, bodyText) {
+  if (typeof document === 'undefined' || !document.body) return;
+  let toast = document.getElementById('chat-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'chat-toast';
+    toast.className = 'chat-toast hidden';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `
+    <div class="chat-toast-body" onclick="tutupChatToast();">
+      <div class="chat-toast-title">${esc(title)}</div>
+      <div class="chat-toast-text">${esc(bodyText)}</div>
+    </div>
+    <button type="button" class="chat-toast-close" onclick="tutupChatToast()" title="Tutup">×</button>
+  `;
+  toast.classList.remove('hidden');
+  if (chatToastTimer) clearTimeout(chatToastTimer);
+  chatToastTimer = setTimeout(tutupChatToast, 6000);
+}
 
 function showChatToast(msg) {
   if (!msg || typeof document === 'undefined' || !document.body) return;
@@ -448,10 +596,11 @@ function tutupChatToast() {
 }
 
 window.addEventListener('storage', (e) => {
-  if (e.key === CHAT_STORAGE_KEY && !chatApplyingRemote) {
+  if ((e.key === CHAT_STORAGE_KEY || e.key === CHAT_CLEARED_AT_KEY) && !chatApplyingRemote) {
     try {
-      const remoteList = e.newValue ? JSON.parse(e.newValue) : [];
-      applyRemoteChatMessages(remoteList);
+      const remoteClearedAt = loadChatClearedAtLocal();
+      const remoteList = loadChatMessagesLocal();
+      applyRemoteChatMessages(remoteList, remoteClearedAt);
     } catch (err) {}
   }
 });

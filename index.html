@@ -3167,7 +3167,10 @@ PROYEK: [Nama Proyek atau Umum]
   <div class="modal-box chat-modal-box">
     <div class="modal-head" style="margin-bottom:10px;">
       <h2>Perpesanan Tim &amp; SPV</h2>
-      <button type="button" class="ghost small" onclick="tutupModalChat()">Tutup</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="danger small hidden" id="btn-chat-clear-all" onclick="bukaModalClearChat()">Bersihkan Semua Chat</button>
+        <button type="button" class="ghost small" onclick="tutupModalChat()">Tutup</button>
+      </div>
     </div>
     <div id="chat-shell" class="chat-shell">
       <div class="chat-sidebar">
@@ -3182,6 +3185,28 @@ PROYEK: [Nama Proyek atau Umum]
           <button type="button" class="primary" onclick="kirimPesanChat()">Kirim</button>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KONFIRMASI HAPUS SEMUA CHAT (KHUSUS SPV) -->
+<div class="modal-backdrop hidden" id="modal-clear-chat" onclick="if(event.target===this) tutupModalClearChat()">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-head">
+      <h2>Bersihkan Semua Chat</h2>
+      <button type="button" class="ghost small" onclick="tutupModalClearChat()">Tutup</button>
+    </div>
+    <div style="font-size:13px;color:var(--t2);line-height:1.55;margin-bottom:12px;">
+      Peringatan: Tindakan ini akan menghapus seluruh riwayat pesan di <b>Grup Tim IT</b> dan semua <b>Chat Privat</b> untuk seluruh perangkat.
+    </div>
+    <div class="form-field">
+      <label>Konfirmasi Password / PIN SPV</label>
+      <input type="password" id="clear-chat-password" placeholder="Masukkan password SPV..." autocomplete="current-password" onkeydown="if(event.key==='Enter') konfirmasiClearAllChat()">
+    </div>
+    <div id="clear-chat-error" class="hidden" style="font-size:12px;color:var(--red);margin:4px 0 8px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+      <button type="button" class="ghost" onclick="tutupModalClearChat()">Batal</button>
+      <button type="button" class="danger" onclick="konfirmasiClearAllChat()">Hapus Semua Chat</button>
     </div>
   </div>
 </div>
