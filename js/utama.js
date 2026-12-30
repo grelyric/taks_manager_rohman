@@ -676,6 +676,7 @@ function archiveTaskRecord(task, proyekNama, refId) {
     deadline: task.deadline || '',
     catatan: task.catatan || '',
     detail: task.detail || '',
+    lampiran: Array.isArray(task.lampiran) ? task.lampiran : [],
     tanggal: todayStr()
   });
   if (refId) {
@@ -1197,6 +1198,7 @@ function renderProyek() {
             <div class="meta">Dibuat: ${formatTanggal(t.dibuat)}${t.infoGrup ? ' • Sudah info di grup' : ''}</div>
             ${detailHtml}
             ${noteHtml}
+            ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(t, refId, true) : ''}
           </div>
           <div class="actions">
             <select class="status-select" onchange="setTaskStatus('${refId}', this.value)">
@@ -1237,6 +1239,9 @@ function renderProyek() {
       </div>
     `;
   }).join('');
+  if (typeof hydrateTaskThumbnails === 'function') {
+    hydrateTaskThumbnails(box);
+  }
 }
 
 // ============================================================
@@ -1372,7 +1377,44 @@ function bukaModalAtur(refId) {
   document.getElementById('atur-catatan').value = t.catatan || '';
   document.getElementById('atur-infogrup').checked = !!t.infoGrup;
   updateAturPicInfo();
+  renderAturMediaList();
   document.getElementById('modal-atur').classList.remove('hidden');
+}
+
+function renderAturMediaList() {
+  const box = document.getElementById('atur-media-list');
+  if (!box || !aturRefId) return;
+  const found = findTask(aturRefId);
+  if (!found || typeof renderTaskAttachmentsStrip !== 'function') {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = renderTaskAttachmentsStrip(found.task, aturRefId, true);
+  if (typeof hydrateTaskThumbnails === 'function') {
+    hydrateTaskThumbnails(box);
+  }
+}
+
+async function onAturUploadImages(inputEl) {
+  if (!aturRefId || !inputEl || !inputEl.files || !inputEl.files.length) return;
+  const found = findTask(aturRefId);
+  if (!found || typeof uploadImagesToTask !== 'function') return;
+  const scope = (typeof isSpvUser === 'function' && !isSpvUser()) ? 'review' : 'spv';
+  const count = await uploadImagesToTask(found.task, inputEl.files, scope);
+  inputEl.value = '';
+  if (count > 0) {
+    renderAturMediaList();
+    renderAll();
+  }
+}
+
+async function hapusLampiranTugas(refId, mediaId) {
+  const found = findTask(refId);
+  if (!found || typeof removeTaskAttachment !== 'function') return;
+  if (!confirm('Hapus gambar lampiran ini?')) return;
+  await removeTaskAttachment(found.task, mediaId);
+  if (aturRefId === refId) renderAturMediaList();
+  renderAll();
 }
 
 function tutupModalAtur() {

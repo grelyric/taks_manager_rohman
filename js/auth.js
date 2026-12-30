@@ -262,6 +262,7 @@ function renderTeamView() {
                 <div class="meta">Proyek: <b>${esc(p.nama)}</b> • Dibuat: ${formatTanggal(t.dibuat)}</div>
                 ${t.detail ? `<div class="task-detail" style="cursor:default;">Detail: ${esc(t.detail)}</div>` : ''}
                 ${t.catatan ? `<div class="task-note" style="cursor:default;">Catatan: ${esc(t.catatan)}</div>` : ''}
+                ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(t, `proyek|${p.id}|${t.id}`, false) : ''}
               </div>
             </div>
             <div class="team-card-actions">
@@ -269,6 +270,8 @@ function renderTeamView() {
                 ${teamStatusOpts(t.status)}
               </select>
               ${canSubmitReview ? `<button type="button" class="success small" onclick="teamSetTaskStatus('${p.id}','${t.id}','review')">Ajukan Review SPV</button>` : ''}
+              <input type="file" id="team-img-${p.id}-${t.id}" accept="image/*" multiple class="hidden" onchange="teamUploadTaskImages('${p.id}','${t.id}', this)">
+              <button type="button" class="ghost small" onclick="document.getElementById('team-img-${p.id}-${t.id}').click()">+ Upload Gambar</button>
               <button type="button" class="ghost small" onclick="teamEditTaskNote('${p.id}','${t.id}')">Catatan / Kendala</button>
             </div>
           </div>
@@ -328,6 +331,21 @@ function renderTeamView() {
       </div>
     ` : ''}
   `;
+  if (typeof hydrateTaskThumbnails === 'function') {
+    hydrateTaskThumbnails(panel);
+  }
+}
+
+async function teamUploadTaskImages(proyekId, tugasId, inputEl) {
+  const p = db.proyek.find(x => x.id === proyekId);
+  const t = p?.tugas.find(x => x.id === tugasId);
+  if (!t || !inputEl || !inputEl.files || !inputEl.files.length) return;
+  if (typeof uploadImagesToTask !== 'function') return;
+  const count = await uploadImagesToTask(t, inputEl.files, 'review');
+  inputEl.value = '';
+  if (count > 0) {
+    renderAll();
+  }
 }
 
 function getTeamDoneAll(user) {
