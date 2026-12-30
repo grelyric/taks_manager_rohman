@@ -1581,6 +1581,7 @@ function duplikatDariModalAtur() {
     targetJam: src.targetJam || '',
     catatan: src.catatan || '',
     detail: src.detail || '',
+    lampiran: Array.isArray(src.lampiran) ? src.lampiran.map(a => ({ ...a })) : [],
     menunggu: '',
     menungguSejak: ''
   };

@@ -138,9 +138,16 @@ function toggleSelesaiShowAll() {
   renderSelesai();
 }
 
-function hapusSelesai(id) {
+async function hapusSelesai(id) {
   if (cekKunci()) return;
   if (!confirm('Hapus riwayat ini?')) return;
+  const target = db.selesai.find(x => x.id === id);
+  if (target && Array.isArray(target.lampiran) && typeof deleteMediaLocal === 'function') {
+    for (const att of target.lampiran) {
+      await deleteMediaLocal(att.id);
+      if (typeof deleteMediaCloud === 'function') await deleteMediaCloud(att.id);
+    }
+  }
   db.selesai = db.selesai.filter(x => x.id !== id);
   renderAll();
 }
@@ -306,6 +313,7 @@ function renderSelesai() {
                 ${s.detail ? `<div class="meta">Detail: ${highlight(s.detail, q)}</div>` : ''}
                 ${s.catatan ? `<div class="meta">Catatan: ${esc(s.catatan)}</div>` : ''}
                 ${s.infoGrup ? '<div class="meta">Sudah info di grup</div>' : ''}
+                ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(s, '', false, false) : ''}
               </div>
               <div class="actions">
                 <button class="danger small" onclick="hapusSelesai('${s.id}')">Hapus</button>
@@ -317,4 +325,7 @@ function renderSelesai() {
       </div>
     `;
   }).join('') + toggleBtnHtml;
+  if (typeof hydrateTaskThumbnails === 'function') {
+    hydrateTaskThumbnails(box);
+  }
 }

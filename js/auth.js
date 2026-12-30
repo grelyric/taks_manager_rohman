@@ -315,6 +315,7 @@ function renderTeamView() {
                   <span>${i + 1}. ${esc(s.teks)}</span>
                   ${onTimeBadge}
                   ${s.catatan ? `<div class="team-done-note">Catatan: ${esc(s.catatan)}</div>` : ''}
+                  ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(s, '', false, false) : ''}
                 </div>
                 <span class="team-done-meta">${esc(s.proyek || '-')} • ${formatTglPendek(s.tanggal)}</span>
               </div>

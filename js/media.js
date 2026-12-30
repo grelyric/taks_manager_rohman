@@ -204,6 +204,7 @@ async function uploadImagesToTask(taskObj, fileList, scope, isDraft) {
         id,
         name: file.name || 'gambar.jpg',
         by: byName,
+        byId: user ? user.id : '',
         at: Date.now(),
         scope: scope || 'spv'
       };
@@ -231,11 +232,14 @@ function renderTaskAttachmentsStrip(taskObj, refId, canDelete, includeDrafts) {
     : (typeof isSpvUser === 'function' ? !isSpvUser() : true);
   const list = showDrafts ? rawList : rawList.filter(att => !att.draft);
   if (!list.length) return '';
+  const curUser = typeof getCurrentAuthUser === 'function' ? getCurrentAuthUser() : null;
+  const isCompletedTask = taskObj && taskObj.status === 'main';
   return `
     <div class="task-media-strip">
       ${list.map(att => {
         const badgeTxt = att.draft ? 'Draft' : (att.scope === 'review' ? 'Review' : 'SPV');
-        const allowDel = !!(canDelete || att.draft);
+        const isTeamOwner = !!(curUser && att.scope === 'review' && (att.byId ? att.byId === curUser.id : att.by === curUser.nama) && !isCompletedTask);
+        const allowDel = !!(refId && (canDelete || att.draft || isTeamOwner));
         return `
           <div class="task-media-thumb-wrap">
             <img class="task-media-thumb" data-media-id="${esc(att.id)}" alt="${esc(att.name || 'Gambar')}"

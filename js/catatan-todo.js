@@ -70,13 +70,29 @@ function tambahCatatan() {
   renderAll();
 }
 
-function hapusCatatan(id) {
+async function hapusCatatan(id) {
   if (cekKunci()) return;
   if (!confirm('Hapus catatan ini?')) return;
+  const target = db.catatan.find(x => x.id === id);
+  if (target && Array.isArray(target.lampiran) && typeof deleteMediaLocal === 'function') {
+    for (const att of target.lampiran) {
+      await deleteMediaLocal(att.id);
+      if (typeof deleteMediaCloud === 'function') await deleteMediaCloud(att.id);
+    }
+  }
   const refId = `catatan|${id}`;
   db.todo = db.todo.filter(t => t.refId !== refId);
   db.catatan = db.catatan.filter(x => x.id !== id);
   renderAll();
+}
+
+async function catatanUploadImages(catatanId, inputEl) {
+  const c = db.catatan.find(x => x.id === catatanId);
+  if (!c || !inputEl || !inputEl.files || !inputEl.files.length) return;
+  if (typeof uploadImagesToTask !== 'function') return;
+  const count = await uploadImagesToTask(c, inputEl.files, 'spv');
+  inputEl.value = '';
+  if (count > 0) renderAll();
 }
 
 function pindahkanCatatanObjekKeProyek(c, proyekObj) {
@@ -96,6 +112,7 @@ function pindahkanCatatanObjekKeProyek(c, proyekObj) {
     targetJam: c.targetJam || '',
     catatan: c.catatan || '',
     detail: c.detail || '',
+    lampiran: Array.isArray(c.lampiran) ? c.lampiran : [],
     menunggu: c.menunggu || '',
     menungguSejak: c.menungguSejak || ''
   });
@@ -210,6 +227,8 @@ function renderCatatan() {
     const actionBtns = c.kategori === 'plan'
       ? `<button class="primary small" onclick="aktifkanPlanKeProyek('${c.id}')" title="Masukkan ke Tugas Utama sebagai tugas aktif">Aktifkan ke Tugas Utama</button>
          <button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','spv')">Ke SPV</button>
+         <input type="file" id="cat-img-${c.id}" accept="image/*" multiple class="hidden" onchange="catatanUploadImages('${c.id}', this)">
+         <button type="button" class="ghost small" onclick="document.getElementById('cat-img-${c.id}').click()">+ Gambar</button>
          <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
          <button class="danger small" onclick="hapusCatatan('${c.id}')">Hapus</button>`
       : `<button class="primary small" onclick="pindahCatatanKeProyek('${c.id}')">Ke Proyek</button>
@@ -217,6 +236,8 @@ function renderCatatan() {
            ? `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','umum')">Ke Umum</button>`
            : `<button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','spv')">Ke SPV</button>`}
          <button class="ghost small" onclick="pindahKategoriCatatan('${c.id}','plan')">Ke Plan</button>
+         <input type="file" id="cat-img-${c.id}" accept="image/*" multiple class="hidden" onchange="catatanUploadImages('${c.id}', this)">
+         <button type="button" class="ghost small" onclick="document.getElementById('cat-img-${c.id}').click()">+ Gambar</button>
          <button class="ghost small" onclick="bukaModalAtur('${refId}')">Atur</button>
          <button class="success small" onclick="arsipkanSelesai('${refId}')">Selesai</button>`;
     return `
@@ -240,6 +261,7 @@ function renderCatatan() {
           <div class="meta">Dibuat: ${formatTanggal(c.dibuat)}${c.infoGrup ? ' • Sudah info di grup' : ''}</div>
           ${detailHtml}
           ${noteHtml}
+          ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(c, refId, true) : ''}
         </div>
         <div class="actions">
           ${actionBtns}
@@ -247,6 +269,9 @@ function renderCatatan() {
       </div>
     `;
   }).join('');
+  if (typeof hydrateTaskThumbnails === 'function') {
+    hydrateTaskThumbnails(box);
+  }
 }
 
 // ============================================================
