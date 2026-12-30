@@ -334,7 +334,107 @@ function hapusTodo(id) {
   renderAll();
 }
 
+const TODO_AUTO_KEY = 'task_manager_it_todo_auto_v1';
+
+function isTodoAutoEnabled() {
+  try {
+    return localStorage.getItem(TODO_AUTO_KEY) === 'on';
+  } catch (e) {
+    return false;
+  }
+}
+
+function getTomorrowStr() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function updateTodoAutoButton() {
+  const btn = document.getElementById('btn-todo-auto');
+  if (!btn) return;
+  const on = isTodoAutoEnabled();
+  btn.textContent = on ? 'Otomatis: ON' : 'Otomatis: OFF';
+  btn.classList.toggle('primary', on);
+  btn.classList.toggle('ghost', !on);
+}
+
+function toggleTodoAuto() {
+  const nextOn = !isTodoAutoEnabled();
+  try {
+    localStorage.setItem(TODO_AUTO_KEY, nextOn ? 'on' : 'off');
+  } catch (e) {}
+  if (!nextOn) {
+    db.todo = db.todo.filter(item => !item.auto);
+  }
+  updateTodoAutoButton();
+  renderAll();
+}
+
+function syncTodoAutoItems() {
+  if (!isTodoAutoEnabled()) return;
+  const today = todayStr();
+  const tomorrow = getTomorrowStr();
+  const desired = new Map(); // refId -> 'hari_ini' | 'besok'
+
+  // 1. Tugas Utama yang aktif (status !== 'main')
+  db.proyek.forEach(p => {
+    p.tugas.forEach(t => {
+      if (t.status === 'main') return;
+      const refId = `proyek|${p.id}|${t.id}`;
+      if (t.mulai === tomorrow) {
+        desired.set(refId, 'besok');
+      } else if (!t.mulai || t.mulai <= today) {
+        desired.set(refId, 'hari_ini');
+      }
+    });
+  });
+
+  // 2. Plan / Next Task (atau Catatan) yang dijadwalkan hari ini atau besok
+  db.catatan.forEach(c => {
+    const refId = `catatan|${c.id}`;
+    if (c.mulai === tomorrow || c.deadline === tomorrow) {
+      desired.set(refId, 'besok');
+    } else if (c.mulai === today || c.deadline === today) {
+      desired.set(refId, 'hari_ini');
+    }
+  });
+
+  // Bersihkan item auto yang tidak lagi cocok atau tugasnya sudah selesai di main
+  db.todo = db.todo.filter(item => {
+    if (!item.auto) return true;
+    return desired.has(item.refId);
+  });
+
+  // Perbarui posisi hari_ini/besok untuk item auto yang sudah ada
+  const existingRefs = new Set();
+  db.todo.forEach(item => {
+    existingRefs.add(item.refId);
+    if (item.auto && desired.has(item.refId)) {
+      item.kapan = desired.get(item.refId);
+    }
+  });
+
+  // Tambahkan item auto baru yang belum ada di db.todo
+  desired.forEach((kapan, refId) => {
+    if (!existingRefs.has(refId)) {
+      db.todo.push({
+        id: uid(),
+        refId,
+        kapan,
+        tanggal: today,
+        auto: true
+      });
+    }
+  });
+}
+
 function renderTodo() {
+  updateTodoAutoButton();
+  syncTodoAutoItems();
   const hariIni = db.todo.filter(t => t.kapan === 'hari_ini');
   const besok = db.todo.filter(t => t.kapan === 'besok');
 
