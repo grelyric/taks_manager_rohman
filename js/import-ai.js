@@ -23,20 +23,39 @@ PROYEK: [Nama Proyek atau Umum]
 
 let aiParsedTasks = [];
 let aiDetectedProject = '';
+let aiImportTarget = 'utama'; // 'utama' | 'plan'
 
 function salinPromptAI() {
   copyToClipboard(AI_PROMPT_TEMPLATE);
 }
 
-function bukaModalImportAI() {
+function bukaModalImportAI(mode) {
+  aiImportTarget = (mode === 'plan') ? 'plan' : 'utama';
+  const isPlan = aiImportTarget === 'plan';
+
+  const titleEl = document.getElementById('ai-modal-title');
+  if (titleEl) {
+    titleEl.textContent = isPlan ? 'Import Plan / Next Task dari Analisa AI' : 'Import Tugas dari Analisa AI';
+  }
+  const confirmBtn = document.getElementById('ai-confirm-btn');
+  if (confirmBtn) {
+    confirmBtn.textContent = isPlan ? 'Masukkan ke Plan / Next Task' : 'Masukkan ke Tugas Utama';
+  }
+
   const sel = document.getElementById('ai-target-proyek');
   if (sel) {
-    let opts = '<option value="__new">+ Buat Proyek Baru (sesuai hasil AI / nama di bawah)</option>';
+    let opts = isPlan ? '<option value="">— Target Proyek (Opsional) —</option>' : '';
+    opts += '<option value="__new">+ Buat Proyek Baru (sesuai hasil AI / nama di bawah)</option>';
     db.proyek.forEach(p => {
       opts += `<option value="${esc(p.id)}">Proyek: ${esc(p.nama)}</option>`;
     });
     sel.innerHTML = opts;
-    if (db.proyek.length) sel.value = db.proyek[0].id;
+    if (isPlan) {
+      const planProySel = document.getElementById('catatan-plan-proyek');
+      sel.value = (planProySel && planProySel.value) ? planProySel.value : '';
+    } else if (db.proyek.length) {
+      sel.value = db.proyek[0].id;
+    }
   }
   onAiTargetProyekChange();
   const input = document.getElementById('ai-raw-input');
@@ -254,40 +273,76 @@ function konfirmasiImportAI() {
 
   const sel = document.getElementById('ai-target-proyek');
   let targetProyek = null;
-  if (sel && sel.value !== '__new') {
-    targetProyek = db.proyek.find(p => p.id === sel.value);
-  }
-  if (!targetProyek) {
+  if (sel && sel.value === '__new') {
     const namaBaru = (document.getElementById('ai-new-proyek-nama')?.value || aiDetectedProject || 'Tugas Baru dari AI').trim();
     targetProyek = db.proyek.find(p => p.nama.toLowerCase() === namaBaru.toLowerCase());
     if (!targetProyek) {
       targetProyek = { id: uid(), nama: namaBaru, tugas: [], collapsed: false };
       db.proyek.push(targetProyek);
     }
+  } else if (sel && sel.value) {
+    targetProyek = db.proyek.find(p => p.id === sel.value) || null;
   }
 
-  dipilih.forEach(item => {
-    const useTiming = !!item.includeTiming && !!item.targetDurasi;
-    const targetJam = useTiming ? hitungTargetJamOtomatis(item.targetDurasi, item.targetSatuan) : '';
-    targetProyek.tugas.push({
-      id: uid(),
-      teks: item.teks,
-      status: 'todo',
-      infoGrup: false,
-      dibuat: todayStr(),
-      prioritas: item.prioritas || 'biasa',
-      pic: item.pic || '',
-      mulai: '',
-      deadline: '',
-      targetDurasi: useTiming ? item.targetDurasi : '',
-      targetSatuan: useTiming && item.targetSatuan === 'jam' ? 'jam' : 'menit',
-      targetJam,
-      catatan: item.catatan || '',
-      detail: item.detail || '',
-      menunggu: '',
-      menungguSejak: ''
+  if (aiImportTarget === 'plan') {
+    const targetProyekId = targetProyek ? targetProyek.id : '';
+    dipilih.forEach(item => {
+      const useTiming = !!item.includeTiming && !!item.targetDurasi;
+      const targetJam = useTiming ? hitungTargetJamOtomatis(item.targetDurasi, item.targetSatuan) : '';
+      db.catatan.push({
+        id: uid(),
+        teks: item.teks,
+        dibuat: todayStr(),
+        status: 'todo',
+        infoGrup: false,
+        prioritas: item.prioritas || 'biasa',
+        pic: item.pic || '',
+        mulai: '',
+        deadline: '',
+        targetDurasi: useTiming ? item.targetDurasi : '',
+        targetSatuan: useTiming && item.targetSatuan === 'jam' ? 'jam' : 'menit',
+        targetJam,
+        catatan: item.catatan || '',
+        detail: item.detail || '',
+        menunggu: '',
+        menungguSejak: '',
+        targetProyekId,
+        kategori: 'plan'
+      });
     });
-  });
+  } else {
+    if (!targetProyek) {
+      const namaBaru = (document.getElementById('ai-new-proyek-nama')?.value || aiDetectedProject || 'Tugas Baru dari AI').trim();
+      targetProyek = db.proyek.find(p => p.nama.toLowerCase() === namaBaru.toLowerCase());
+      if (!targetProyek) {
+        targetProyek = { id: uid(), nama: namaBaru, tugas: [], collapsed: false };
+        db.proyek.push(targetProyek);
+      }
+    }
+
+    dipilih.forEach(item => {
+      const useTiming = !!item.includeTiming && !!item.targetDurasi;
+      const targetJam = useTiming ? hitungTargetJamOtomatis(item.targetDurasi, item.targetSatuan) : '';
+      targetProyek.tugas.push({
+        id: uid(),
+        teks: item.teks,
+        status: 'todo',
+        infoGrup: false,
+        dibuat: todayStr(),
+        prioritas: item.prioritas || 'biasa',
+        pic: item.pic || '',
+        mulai: '',
+        deadline: '',
+        targetDurasi: useTiming ? item.targetDurasi : '',
+        targetSatuan: useTiming && item.targetSatuan === 'jam' ? 'jam' : 'menit',
+        targetJam,
+        catatan: item.catatan || '',
+        detail: item.detail || '',
+        menunggu: '',
+        menungguSejak: ''
+      });
+    });
+  }
 
   const input = document.getElementById('ai-raw-input');
   if (input) input.value = '';

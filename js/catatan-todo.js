@@ -46,6 +46,8 @@ function updateCatatanSubTabUI() {
   if (btnAdd) btnAdd.textContent = catatanSubTab === 'plan' ? 'Tambah Plan' : 'Tambah Catatan';
   const btnWa = document.getElementById('btn-wa-catatan');
   if (btnWa) btnWa.textContent = catatanSubTab === 'plan' ? 'Kirim Plan ke WA' : 'Kirim Daftar Catatan ke WA';
+  const btnImportPlan = document.getElementById('btn-import-ai-plan');
+  if (btnImportPlan) btnImportPlan.style.display = catatanSubTab === 'plan' ? '' : 'none';
 }
 
 function tambahCatatan() {
