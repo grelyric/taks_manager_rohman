@@ -502,6 +502,7 @@ function applyRemoteChatMessages(remoteList, remoteClearedAt) {
 
       if (openSameRoom) {
         markChatRoomRead(latest.roomId);
+        if (typeof playNotifSound === 'function') playNotifSound('chat');
       } else {
         showChatToast(latest);
       }
