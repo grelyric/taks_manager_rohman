@@ -312,6 +312,7 @@ function tambahTodo(kapan) {
   if (!findTask(refId)) return alert('Tugas tidak ditemukan!');
   if (isRefInTodo(refId)) return alert('Tugas sudah ada di To-Do!');
 
+  if (typeof unmarkTodoAutoDismissed === 'function') unmarkTodoAutoDismissed(refId);
   db.todo.push({
     id: uid(),
     refId,
@@ -330,11 +331,49 @@ function ubahKapan(id) {
 
 function hapusTodo(id) {
   if (!confirm('Hapus dari To-Do? (tugas aslinya tetap ada di Tugas Utama / Catatan)')) return;
+  const target = db.todo.find(x => x.id === id);
+  if (target && target.auto && typeof markTodoAutoDismissed === 'function') {
+    markTodoAutoDismissed(target.refId);
+  }
   db.todo = db.todo.filter(x => x.id !== id);
   renderAll();
 }
 
 const TODO_AUTO_KEY = 'task_manager_it_todo_auto_v1';
+const TODO_AUTO_DISMISSED_KEY = 'task_manager_it_todo_dismissed_v1';
+
+function getTodoAutoDismissedSet() {
+  try {
+    const raw = localStorage.getItem(TODO_AUTO_DISMISSED_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function saveTodoAutoDismissedSet(set) {
+  try {
+    localStorage.setItem(TODO_AUTO_DISMISSED_KEY, JSON.stringify(Array.from(set)));
+  } catch (e) {}
+}
+
+function markTodoAutoDismissed(refId) {
+  if (!refId) return;
+  const set = getTodoAutoDismissedSet();
+  set.add(refId);
+  saveTodoAutoDismissedSet(set);
+}
+
+function unmarkTodoAutoDismissed(refId) {
+  if (!refId) return;
+  const set = getTodoAutoDismissedSet();
+  if (set.delete(refId)) saveTodoAutoDismissedSet(set);
+}
+
+function clearTodoAutoDismissed() {
+  try { localStorage.removeItem(TODO_AUTO_DISMISSED_KEY); } catch (e) {}
+}
 
 function isTodoAutoEnabled() {
   try {
@@ -367,8 +406,11 @@ function toggleTodoAuto() {
   try {
     localStorage.setItem(TODO_AUTO_KEY, nextOn ? 'on' : 'off');
   } catch (e) {}
-  if (!nextOn) {
+  if (nextOn) {
+    clearTodoAutoDismissed();
+  } else {
     db.todo = db.todo.filter(item => !item.auto);
+    clearTodoAutoDismissed();
   }
   updateTodoAutoButton();
   renderAll();
@@ -378,6 +420,7 @@ function syncTodoAutoItems() {
   if (!isTodoAutoEnabled()) return;
   const today = todayStr();
   const tomorrow = getTomorrowStr();
+  const dismissed = getTodoAutoDismissedSet();
   const desired = new Map(); // refId -> 'hari_ini' | 'besok'
 
   // 1. Tugas Utama yang aktif (status !== 'main')
@@ -385,6 +428,7 @@ function syncTodoAutoItems() {
     p.tugas.forEach(t => {
       if (t.status === 'main') return;
       const refId = `proyek|${p.id}|${t.id}`;
+      if (dismissed.has(refId)) return;
       if (t.mulai === tomorrow) {
         desired.set(refId, 'besok');
       } else if (!t.mulai || t.mulai <= today) {
@@ -396,6 +440,7 @@ function syncTodoAutoItems() {
   // 2. Plan / Next Task (atau Catatan) yang dijadwalkan hari ini atau besok
   db.catatan.forEach(c => {
     const refId = `catatan|${c.id}`;
+    if (dismissed.has(refId)) return;
     if (c.mulai === tomorrow || c.deadline === tomorrow) {
       desired.set(refId, 'besok');
     } else if (c.mulai === today || c.deadline === today) {
