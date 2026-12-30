@@ -146,15 +146,22 @@ function naikkanNoAwalPic() {
   generateTemplateWA();
 }
 
+function getWaUtamaProjects() {
+  if (typeof getUtamaFilteredProjects === 'function') {
+    return getUtamaFilteredProjects();
+  }
+  return db.proyek.map(p => ({ p, tugasFiltered: p.tugas }));
+}
+
 function buildUtamaProyekText(withPicHeaderAndSummary, useStrike) {
   let text = 'Daftar Tugas\n';
   text += 'Update: ' + formatTanggal(todayStr()) + '\n\n';
   let nomorGlobal = 1;
   const picCounts = {};
 
-  db.proyek.forEach((p) => {
+  getWaUtamaProjects().forEach(({ p, tugasFiltered }) => {
     const picNamesInProject = [];
-    p.tugas.forEach(t => {
+    tugasFiltered.forEach(t => {
       const picNama = getPicInfo(t.pic)?.nama || 'Belum Ditugaskan';
       if (t.pic && !picNamesInProject.includes(picNama)) picNamesInProject.push(picNama);
       picCounts[picNama] = (picCounts[picNama] || 0) + 1;
@@ -166,10 +173,10 @@ function buildUtamaProyekText(withPicHeaderAndSummary, useStrike) {
       text += `*_${p.nama}_*\n`;
     }
 
-    if (!p.tugas.length) {
+    if (!tugasFiltered.length) {
       text += '   (belum ada tugas)\n';
     } else {
-      p.tugas.forEach((t) => {
+      tugasFiltered.forEach((t) => {
         const isMain = t.status === 'main';
         const teksTugas = (useStrike && isMain) ? `~${t.teks}~` : t.teks;
         const picNama = getPicInfo(t.pic)?.nama;
@@ -199,12 +206,13 @@ function buildUtamaProyekText(withPicHeaderAndSummary, useStrike) {
 }
 
 function buildUtamaPerPicText(picFilter, useStrike) {
+  const proyekList = getWaUtamaProjects();
   const groups = [];
   db.tim.forEach(m => {
     if (picFilter && m.id !== picFilter) return;
     const tasks = [];
-    db.proyek.forEach(p => {
-      p.tugas.forEach(t => {
+    proyekList.forEach(({ p, tugasFiltered }) => {
+      tugasFiltered.forEach(t => {
         if (t.pic === m.id) tasks.push({ proyek: p.nama, t });
       });
     });
@@ -220,8 +228,8 @@ function buildUtamaPerPicText(picFilter, useStrike) {
 
   if (!picFilter || picFilter === '__none') {
     const unassigned = [];
-    db.proyek.forEach(p => {
-      p.tugas.forEach(t => {
+    proyekList.forEach(({ p, tugasFiltered }) => {
+      tugasFiltered.forEach(t => {
         if (!t.pic) unassigned.push({ proyek: p.nama, t });
       });
     });
@@ -347,22 +355,24 @@ function generateTemplateWA() {
   } else if (tipe === 'proyek') {
     const p = db.proyek.find(x => x.id === id1);
     if (!p) return;
+    const entry = getWaUtamaProjects().find(x => x.p.id === id1);
+    const tugasList = entry ? entry.tugasFiltered : [];
     if (gaya === 'delegasi') {
       text += `*Daftar Tugas Proyek: ${p.nama}*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
-      text += p.tugas.length
-        ? p.tugas.map((t, i) => formatItemWAText(t, gaya, p.nama, `${i + 1}.`)).join('\n\n')
-        : '(Belum ada tugas)';
+      text += tugasList.length
+        ? tugasList.map((t, i) => formatItemWAText(t, gaya, p.nama, `${i + 1}.`)).join('\n\n')
+        : '(Belum ada tugas sesuai filter)';
       text += `\n\nMohon dicek masing-masing PIC dan update progresnya ya. Terima kasih `;
     } else if (gaya === 'atasan') {
-      text += `*Laporan Proyek: ${p.nama}*\nTanggal: ${formatTanggal(todayStr())}\nTotal Tugas Aktif: ${p.tugas.length}\n\n`;
-      text += p.tugas.length
-        ? p.tugas.map((t, i) => formatItemWAText(t, gaya, p.nama, `${i + 1}.`)).join('\n\n')
-        : '(Belum ada tugas aktif)';
+      text += `*Laporan Proyek: ${p.nama}*\nTanggal: ${formatTanggal(todayStr())}\nTotal Tugas Aktif: ${tugasList.length}\n\n`;
+      text += tugasList.length
+        ? tugasList.map((t, i) => formatItemWAText(t, gaya, p.nama, `${i + 1}.`)).join('\n\n')
+        : '(Belum ada tugas aktif sesuai filter)';
     } else {
       text += `*${p.nama}*\n`;
-      text += p.tugas.length
-        ? p.tugas.map((t, i) => formatItemWAText(t, 'ringkas', p.nama, `${i + 1}.`)).join('\n')
-        : '(Belum ada tugas)';
+      text += tugasList.length
+        ? tugasList.map((t, i) => formatItemWAText(t, 'ringkas', p.nama, `${i + 1}.`)).join('\n')
+        : '(Belum ada tugas sesuai filter)';
     }
   } else if (tipe === 'catatan') {
     const c = db.catatan.find(x => x.id === id1);
@@ -593,10 +603,11 @@ function buildUtamaFollowupText(picFilter) {
     : [...db.tim, null];
 
   let totalItems = 0;
+  const proyekList = getWaUtamaProjects();
   members.forEach(m => {
     const list = [];
-    db.proyek.forEach(p => {
-      p.tugas.forEach(t => {
+    proyekList.forEach(({ p, tugasFiltered }) => {
+      tugasFiltered.forEach(t => {
         if (t.status === 'main') return;
         const matchPic = m ? t.pic === m.id : !t.pic;
         if (!matchPic) return;
@@ -638,10 +649,11 @@ function buildUtamaPerPicDetailText(picFilter, useStrike) {
     ? (picFilter === '__none' ? [null] : db.tim.filter(m => m.id === picFilter))
     : [...db.tim, null];
 
+  const proyekList = getWaUtamaProjects();
   members.forEach(m => {
     const list = [];
-    db.proyek.forEach(p => {
-      p.tugas.forEach(t => {
+    proyekList.forEach(({ p, tugasFiltered }) => {
+      tugasFiltered.forEach(t => {
         const match = m ? t.pic === m.id : !t.pic;
         if (!match) return;
         if (useStrike && t.status === 'main') return;
@@ -668,10 +680,11 @@ function cetakDaftarTim() {
   if (!area) return;
   let html = `<div class="print-header"><div class="print-title">DAFTAR TUGAS PER ANGGOTA TIM IT</div><div class="print-meta">Dicetak: <b>${formatTanggal(todayStr())}</b></div></div>`;
   const members = [...db.tim, null];
+  const proyekList = getWaUtamaProjects();
   members.forEach(m => {
     const list = [];
-    db.proyek.forEach(p => {
-      p.tugas.forEach(t => {
+    proyekList.forEach(({ p, tugasFiltered }) => {
+      tugasFiltered.forEach(t => {
         if (m ? t.pic === m.id : !t.pic) list.push({ proyek: p.nama, t });
       });
     });

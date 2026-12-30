@@ -1126,18 +1126,10 @@ function renderSpvActionBox() {
   `;
 }
 
-function renderProyek() {
-  renderSpvActionBox();
-  renderMainReadyBar();
-  const box = document.getElementById('list-proyek');
-  if (!db.proyek.length) {
-    box.innerHTML = '<div class="empty">Belum ada proyek. Tambahkan proyek di atas.</div>';
-    return;
-  }
-
+function getUtamaFilteredProjects() {
   const q = searchUtama;
   const hasFilter = !!(q || filterUtama.pic || filterUtama.status || filterUtama.prio || filterUtama.deadline);
-  const proyekTampil = db.proyek.map(p => {
+  return db.proyek.map(p => {
     const matchProyek = q && p.nama.toLowerCase().includes(q);
     const tugasFiltered = p.tugas.filter(t => {
       if (!cocokFilterTugas(t)) return false;
@@ -1151,6 +1143,19 @@ function renderProyek() {
     if (tugasFiltered.length) return { p, tugasFiltered };
     return null;
   }).filter(Boolean);
+}
+
+function renderProyek() {
+  renderSpvActionBox();
+  renderMainReadyBar();
+  const box = document.getElementById('list-proyek');
+  if (!db.proyek.length) {
+    box.innerHTML = '<div class="empty">Belum ada proyek. Tambahkan proyek di atas.</div>';
+    return;
+  }
+
+  const q = searchUtama;
+  const proyekTampil = getUtamaFilteredProjects();
 
   if (!proyekTampil.length) {
     box.innerHTML = '<div class="empty">Tidak ada proyek / tugas yang cocok dengan filter atau pencarian.</div>';
