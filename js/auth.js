@@ -3,7 +3,9 @@
 // ============================================================
 const AUTH_SESSION_KEY = 'task_manager_it_auth_v1';
 const SEEN_TASKS_KEY_PREFIX = 'task_manager_it_seen_';
+const NOTIF_SOUND_KEY = 'task_manager_it_sound_v1';
 let currentAuthMemberId = null;
+let notifAudioCtx = null;
 let teamFilterMode = 'aktif';
 let teamDoneShowAll = false;
 let teamDoneFilter = { dari: '', sampai: '', proyek: '', q: '' };
@@ -175,6 +177,7 @@ function applyAuthUI() {
   if (typeof refreshChatAuthState === 'function') {
     refreshChatAuthState();
   }
+  updateNotifSoundButton();
 }
 
 function setTeamFilter(mode) {
@@ -547,6 +550,77 @@ function checkRealtimeNotifications(isRemote) {
   }
 }
 
+function isNotifSoundEnabled() {
+  try {
+    return localStorage.getItem(NOTIF_SOUND_KEY) !== 'off';
+  } catch (e) {
+    return true;
+  }
+}
+
+function updateNotifSoundButton() {
+  const btn = document.getElementById('btn-sound-toggle');
+  if (!btn) return;
+  const on = isNotifSoundEnabled();
+  btn.textContent = on ? 'Suara: ON' : 'Suara: OFF';
+  btn.title = on ? 'Suara notifikasi aktif (klik untuk matikan)' : 'Suara notifikasi mati (klik untuk aktifkan)';
+}
+
+function getNotifAudioContext() {
+  const Ctx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+  if (!Ctx) return null;
+  if (!notifAudioCtx) notifAudioCtx = new Ctx();
+  if (notifAudioCtx.state === 'suspended') {
+    notifAudioCtx.resume().catch(() => {});
+  }
+  return notifAudioCtx;
+}
+
+function playNotifSound(kind) {
+  if (!isNotifSoundEnabled()) return;
+  try {
+    const ctx = getNotifAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = kind === 'chat'
+      ? [{ f: 587.33, t: 0, d: 0.11 }, { f: 880, t: 0.09, d: 0.16 }]
+      : [{ f: 523.25, t: 0, d: 0.1 }, { f: 659.25, t: 0.09, d: 0.1 }, { f: 783.99, t: 0.18, d: 0.18 }];
+
+    notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.f, now + n.t);
+      gain.gain.setValueAtTime(0.0001, now + n.t);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + n.t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + n.t);
+      osc.stop(now + n.t + n.d + 0.02);
+    });
+  } catch (e) {}
+}
+
+function toggleNotifSound() {
+  const nextOn = !isNotifSoundEnabled();
+  try {
+    localStorage.setItem(NOTIF_SOUND_KEY, nextOn ? 'on' : 'off');
+  } catch (e) {}
+  updateNotifSoundButton();
+  if (nextOn) {
+    playNotifSound('chat');
+  }
+}
+
+if (typeof document !== 'undefined') {
+  const unlockOnce = () => {
+    try { getNotifAudioContext(); } catch (e) {}
+  };
+  document.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+  document.addEventListener('keydown', unlockOnce, { once: true, passive: true });
+}
+
 function showRealtimeNotifModal(heading, items) {
   const titleEl = document.getElementById('notif-rt-title');
   const bodyEl = document.getElementById('notif-rt-body');
@@ -561,6 +635,7 @@ function showRealtimeNotifModal(heading, items) {
     </div>
   `).join('');
   modal.classList.remove('hidden');
+  playNotifSound('task');
 }
 
 function tutupModalNotifRealtime() {

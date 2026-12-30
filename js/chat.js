@@ -573,6 +573,7 @@ function showChatNoticeToast(title, bodyText) {
     <button type="button" class="chat-toast-close" onclick="tutupChatToast()" title="Tutup">×</button>
   `;
   toast.classList.remove('hidden');
+  if (typeof playNotifSound === 'function') playNotifSound('task');
   if (chatToastTimer) clearTimeout(chatToastTimer);
   chatToastTimer = setTimeout(tutupChatToast, 6000);
 }
@@ -596,6 +597,7 @@ function showChatToast(msg) {
     <button type="button" class="chat-toast-close" onclick="tutupChatToast()" title="Tutup">×</button>
   `;
   toast.classList.remove('hidden');
+  if (typeof playNotifSound === 'function') playNotifSound('chat');
   if (chatToastTimer) clearTimeout(chatToastTimer);
   chatToastTimer = setTimeout(tutupChatToast, 7000);
 }
