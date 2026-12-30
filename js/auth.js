@@ -341,7 +341,8 @@ async function teamUploadTaskImages(proyekId, tugasId, inputEl) {
   const t = p?.tugas.find(x => x.id === tugasId);
   if (!t || !inputEl || !inputEl.files || !inputEl.files.length) return;
   if (typeof uploadImagesToTask !== 'function') return;
-  const count = await uploadImagesToTask(t, inputEl.files, 'review');
+  const isDraft = t.status !== 'review';
+  const count = await uploadImagesToTask(t, inputEl.files, 'review', isDraft);
   inputEl.value = '';
   if (count > 0) {
     renderAll();
@@ -450,6 +451,11 @@ function teamSetTaskStatus(proyekId, tugasId, status) {
     return;
   }
   t.status = status;
+  if (status === 'review' && Array.isArray(t.lampiran)) {
+    t.lampiran.forEach(att => {
+      if (att && att.draft) delete att.draft;
+    });
+  }
   if (status === 'blocked' && !t.catatan) {
     const note = prompt('Tuliskan kendala yang dialami (opsional):', '');
     if (note && note.trim()) t.catatan = note.trim();

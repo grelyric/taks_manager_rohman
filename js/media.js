@@ -187,7 +187,7 @@ function hydrateTaskThumbnails(container) {
   });
 }
 
-async function uploadImagesToTask(taskObj, fileList, scope) {
+async function uploadImagesToTask(taskObj, fileList, scope, isDraft) {
   if (!taskObj || !fileList || !fileList.length) return 0;
   if (!Array.isArray(taskObj.lampiran)) taskObj.lampiran = [];
   const user = typeof getCurrentAuthUser === 'function' ? getCurrentAuthUser() : null;
@@ -200,13 +200,15 @@ async function uploadImagesToTask(taskObj, fileList, scope) {
       const id = uid() + '_' + Math.random().toString(36).slice(2, 6);
       await saveMediaLocal(id, dataUrl);
       await saveMediaCloud(id, dataUrl);
-      taskObj.lampiran.push({
+      const item = {
         id,
         name: file.name || 'gambar.jpg',
         by: byName,
         at: Date.now(),
         scope: scope || 'spv'
-      });
+      };
+      if (isDraft) item.draft = true;
+      taskObj.lampiran.push(item);
       added++;
     } catch (e) {
       console.warn('Skip gambar gagal:', e);
@@ -222,19 +224,24 @@ async function removeTaskAttachment(taskObj, mediaId) {
   await deleteMediaCloud(mediaId);
 }
 
-function renderTaskAttachmentsStrip(taskObj, refId, canDelete) {
-  const list = Array.isArray(taskObj?.lampiran) ? taskObj.lampiran : [];
+function renderTaskAttachmentsStrip(taskObj, refId, canDelete, includeDrafts) {
+  const rawList = Array.isArray(taskObj?.lampiran) ? taskObj.lampiran : [];
+  const showDrafts = includeDrafts !== undefined
+    ? !!includeDrafts
+    : (typeof isSpvUser === 'function' ? !isSpvUser() : true);
+  const list = showDrafts ? rawList : rawList.filter(att => !att.draft);
   if (!list.length) return '';
   return `
     <div class="task-media-strip">
       ${list.map(att => {
-        const badgeTxt = att.scope === 'review' ? 'Review' : 'SPV';
+        const badgeTxt = att.draft ? 'Draft' : (att.scope === 'review' ? 'Review' : 'SPV');
+        const allowDel = !!(canDelete || att.draft);
         return `
           <div class="task-media-thumb-wrap">
             <img class="task-media-thumb" data-media-id="${esc(att.id)}" alt="${esc(att.name || 'Gambar')}"
               onclick="bukaPreviewGambar('${esc(att.id)}', '${esc(att.name || 'Lampiran')}', '${esc(att.by || '')}', ${Number(att.at || 0)})">
             <span class="task-media-tag">${badgeTxt}</span>
-            ${canDelete ? `<button type="button" class="task-media-del" onclick="event.stopPropagation(); hapusLampiranTugas('${esc(refId)}', '${esc(att.id)}')" title="Hapus gambar">×</button>` : ''}
+            ${allowDel ? `<button type="button" class="task-media-del" onclick="event.stopPropagation(); hapusLampiranTugas('${esc(refId)}', '${esc(att.id)}')" title="Hapus gambar">×</button>` : ''}
           </div>
         `;
       }).join('')}
