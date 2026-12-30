@@ -247,6 +247,9 @@ let cloudReady = false;
 let allowCloudPush = false;
 let isApplyingRemote = false;
 let cloudPushTimer = null;
+let lastLocalMutationAt = 0;
+let hasPendingLocalPush = false;
+let isPushingCloud = false;
 let cloudStatusState = 'off';
 let cloudLastError = '';
 let cloudLastSyncAt = null;
@@ -426,6 +429,14 @@ async function initCloudSync() {
         return;
       }
 
+      // Jangan timpa perubahan lokal yang belum selesai dikirim ke Cloud
+      if (hasPendingLocalPush || isPushingCloud) {
+        return;
+      }
+      if (payload.updatedAt && lastLocalMutationAt && payload.updatedAt < lastLocalMutationAt) {
+        return;
+      }
+
       if (typeof payload.dataJson === 'string') {
         try {
           const remoteObj = JSON.parse(payload.dataJson);
@@ -460,16 +471,23 @@ async function initCloudSync() {
 
 function scheduleCloudPush() {
   if (!cloudReady || !allowCloudPush || !cloudDb) return;
+  lastLocalMutationAt = Date.now();
+  hasPendingLocalPush = true;
   clearTimeout(cloudPushTimer);
   updateCloudUI('saving');
   cloudPushTimer = setTimeout(() => {
     pushDbToCloud(false);
-  }, 700);
+  }, 250);
 }
 
 async function pushDbToCloud(silentIfError) {
   const docRef = getWorkspaceDocRef();
-  if (!docRef) return false;
+  if (!docRef) {
+    hasPendingLocalPush = false;
+    return false;
+  }
+  const pushStartedAt = lastLocalMutationAt || Date.now();
+  isPushingCloud = true;
   try {
     updateCloudUI('saving');
     const now = Date.now();
@@ -478,14 +496,20 @@ async function pushDbToCloud(silentIfError) {
       updatedAt: now,
       updatedBy: CLIENT_ID
     }, { merge: true });
+    if (lastLocalMutationAt <= pushStartedAt) {
+      hasPendingLocalPush = false;
+    }
     cloudLastSyncAt = now;
     updateCloudUI('synced');
     return true;
   } catch (err) {
+    hasPendingLocalPush = false;
     const msg = err && err.message ? err.message : 'Gagal menulis ke Firestore.';
     updateCloudUI('error', msg);
     if (!silentIfError) alert('Gagal sync ke Cloud: ' + msg);
     return false;
+  } finally {
+    isPushingCloud = false;
   }
 }
 

@@ -1585,6 +1585,10 @@
       padding-bottom: 12px;
       text-align: left;
     }
+    .app-header > div:first-child {
+      flex: none;
+      width: 100%;
+    }
     .header-actions {
       width: 100%;
       display: grid;
@@ -1611,10 +1615,13 @@
       text-overflow: ellipsis;
     }
     .menu-dropdown {
-      right: 0;
-      left: auto;
-      min-width: 220px;
-      max-width: calc(100vw - 24px);
+      left: 0;
+      right: auto;
+      min-width: 240px;
+      width: min(300px, calc(100vw - 32px));
+      max-width: calc(100vw - 32px);
+      max-height: 70vh;
+      overflow-y: auto;
     }
     .menu-item {
       min-height: 40px;
@@ -2641,6 +2648,8 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
+    overflow: hidden;
     border-right: 1px solid var(--line);
     background: var(--bg-card);
   }
@@ -2656,16 +2665,21 @@
   .chat-room-list {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 6px;
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
   }
   .chat-room-item {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
     padding: 9px 10px;
     margin: 0;
     border: 1px solid transparent;
@@ -3033,12 +3047,29 @@
   }
   @media (max-width: 768px) {
     .chat-modal-box {
-      width: 100vw;
-      height: 92vh;
-      max-height: 92vh;
+      width: calc(100vw - 16px);
+      height: 90vh;
+      max-height: 90vh;
+      padding: 14px;
+    }
+    .chat-modal-box .modal-head {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chat-modal-box .modal-head h2 {
+      font-size: 15px;
+    }
+    .chat-modal-box .modal-head button {
+      height: auto;
+      min-height: 32px;
+      padding: 5px 10px;
+      white-space: nowrap;
     }
     .chat-shell {
       grid-template-columns: 1fr;
+    }
+    .chat-sidebar {
+      border-right: none;
     }
     .chat-shell .chat-main {
       display: none;

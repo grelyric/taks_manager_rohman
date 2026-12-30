@@ -5,6 +5,7 @@ const CHAT_STORAGE_KEY = 'task_manager_it_chats_v1';
 const CHAT_CLEARED_AT_KEY = 'task_manager_it_chat_cleared_at_v1';
 const CHAT_READ_KEY_PREFIX = 'task_manager_it_chat_read_';
 const CHAT_MAX_MESSAGES = 300;
+const CHAT_DELETE_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 1 hari
 
 let chatMessages = [];
 let chatClearedAt = 0;
@@ -106,6 +107,13 @@ function isRoomVisibleToUser(roomId, user) {
     return parts.includes(String(user.id));
   }
   return false;
+}
+
+function canDeleteChatMessage(m, user) {
+  if (!m || !user || m.deleted) return false;
+  if (m.senderId !== user.id) return false;
+  if (!m.createdAt) return false;
+  return (Date.now() - m.createdAt) <= CHAT_DELETE_MAX_AGE_MS;
 }
 
 function getRoomMessages(roomId) {
@@ -297,7 +305,7 @@ function renderChatModal() {
             ? `<div class="chat-deleted-text">Pesan telah dihapus</div>`
             : `<div class="chat-text">${esc(m.text).replace(/\n/g, '<br>')}</div>`}
           <div class="chat-bubble-foot">
-            ${(isMe && !m.deleted) ? `<button type="button" class="chat-msg-del" onclick="hapusPesanChat('${esc(m.id)}')" title="Hapus pesan ini">Hapus</button>` : ''}
+            ${canDeleteChatMessage(m, user) ? `<button type="button" class="chat-msg-del" onclick="hapusPesanChat('${esc(m.id)}')" title="Hapus pesan ini (maksimal 1 hari setelah dikirim)">Hapus</button>` : ''}
             <span class="chat-time">${esc(formatChatTime(m.createdAt))}</span>
           </div>
         </div>
@@ -349,6 +357,11 @@ async function hapusPesanChat(msgId) {
   if (!user || !msgId) return;
   const target = chatMessages.find(m => m.id === msgId && m.senderId === user.id && !m.deleted);
   if (!target) return;
+  if (!canDeleteChatMessage(target, user)) {
+    alert('Pesan yang sudah lebih dari 1 hari tidak dapat dihapus.');
+    renderChatModal();
+    return;
+  }
   if (!confirm('Hapus pesan ini? Pesan akan berubah menjadi "Pesan telah dihapus".')) return;
 
   target.deleted = true;
