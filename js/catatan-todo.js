@@ -424,13 +424,19 @@ function toggleTodoAuto() {
   renderAll();
 }
 
+let todoAutoBesokDate = '';
+
 function syncTodoAutoItems() {
-  if (!isTodoAutoEnabled()) return;
+  if (!isTodoAutoEnabled()) {
+    todoAutoBesokDate = '';
+    return;
+  }
   if (typeof isSpvUser === 'function' && !isSpvUser()) return;
   const today = todayStr();
   const tomorrow = getTomorrowStr();
   const dismissed = getTodoAutoDismissedSet();
-  const desired = new Map(); // refId -> 'hari_ini' | 'besok'
+  const desired = new Map(); // refId -> { kapan, targetTanggal }
+  const futureCandidates = []; // { refId, date } untuk tanggal > tomorrow
 
   // 1. Tugas Utama yang aktif (status !== 'main')
   db.proyek.forEach(p => {
@@ -439,23 +445,47 @@ function syncTodoAutoItems() {
       const refId = `proyek|${p.id}|${t.id}`;
       if (dismissed.has(refId)) return;
       if (t.mulai === tomorrow) {
-        desired.set(refId, 'besok');
+        desired.set(refId, { kapan: 'besok', targetTanggal: tomorrow });
       } else if (!t.mulai || t.mulai <= today) {
-        desired.set(refId, 'hari_ini');
+        desired.set(refId, { kapan: 'hari_ini', targetTanggal: today });
+      } else if (t.mulai > tomorrow) {
+        futureCandidates.push({ refId, date: t.mulai });
       }
     });
   });
 
-  // 2. Plan / Next Task (atau Catatan) yang dijadwalkan hari ini atau besok
+  // 2. Plan / Next Task (atau Catatan) yang dijadwalkan hari ini, besok, atau tanggal mendatang
   db.catatan.forEach(c => {
     const refId = `catatan|${c.id}`;
     if (dismissed.has(refId)) return;
     if (c.mulai === tomorrow || c.deadline === tomorrow) {
-      desired.set(refId, 'besok');
+      desired.set(refId, { kapan: 'besok', targetTanggal: tomorrow });
     } else if (c.mulai === today || c.deadline === today) {
-      desired.set(refId, 'hari_ini');
+      desired.set(refId, { kapan: 'hari_ini', targetTanggal: today });
+    } else {
+      const futureDate = (c.mulai && c.mulai > tomorrow)
+        ? c.mulai
+        : ((!c.mulai && c.deadline && c.deadline > tomorrow) ? c.deadline : '');
+      if (futureDate) {
+        futureCandidates.push({ refId, date: futureDate });
+      }
     }
   });
+
+  // Jika tidak ada tugas untuk tepat besok, tampilkan jadwal terdekat berikutnya (> besok)
+  const hasExactTomorrow = Array.from(desired.values()).some(v => v.kapan === 'besok');
+  if (!hasExactTomorrow && futureCandidates.length) {
+    futureCandidates.sort((a, b) => a.date.localeCompare(b.date));
+    const nearestDate = futureCandidates[0].date;
+    todoAutoBesokDate = nearestDate;
+    futureCandidates.forEach(fc => {
+      if (fc.date === nearestDate && !desired.has(fc.refId)) {
+        desired.set(fc.refId, { kapan: 'besok', targetTanggal: nearestDate });
+      }
+    });
+  } else {
+    todoAutoBesokDate = hasExactTomorrow ? tomorrow : '';
+  }
 
   // Bersihkan item auto yang tidak lagi cocok atau tugasnya sudah selesai di main
   db.todo = db.todo.filter(item => {
@@ -463,23 +493,26 @@ function syncTodoAutoItems() {
     return desired.has(item.refId);
   });
 
-  // Perbarui posisi hari_ini/besok untuk item auto yang sudah ada
+  // Perbarui posisi hari_ini/besok & keterangan tanggal untuk item auto yang sudah ada
   const existingRefs = new Set();
   db.todo.forEach(item => {
     existingRefs.add(item.refId);
     if (item.auto && desired.has(item.refId)) {
-      item.kapan = desired.get(item.refId);
+      const info = desired.get(item.refId);
+      item.kapan = info.kapan;
+      item.targetTanggal = info.targetTanggal;
     }
   });
 
   // Tambahkan item auto baru yang belum ada di db.todo
-  desired.forEach((kapan, refId) => {
+  desired.forEach((info, refId) => {
     if (!existingRefs.has(refId)) {
       db.todo.push({
         id: uid(),
         refId,
-        kapan,
+        kapan: info.kapan,
         tanggal: today,
+        targetTanggal: info.targetTanggal,
         auto: true
       });
     }
@@ -491,6 +524,18 @@ function renderTodo() {
   syncTodoAutoItems();
   const hariIni = db.todo.filter(t => t.kapan === 'hari_ini');
   const besok = db.todo.filter(t => t.kapan === 'besok');
+  const tomorrow = getTomorrowStr();
+
+  const besokLabelEl = document.getElementById('title-besok-label');
+  if (besokLabelEl) {
+    if (isTodoAutoEnabled() && todoAutoBesokDate && todoAutoBesokDate > tomorrow) {
+      besokLabelEl.textContent = `Besok (${formatTanggal(todoAutoBesokDate)})`;
+    } else if (isTodoAutoEnabled()) {
+      besokLabelEl.textContent = `Besok (${formatTanggal(tomorrow)})`;
+    } else {
+      besokLabelEl.textContent = 'Besok';
+    }
+  }
 
   const renderList = (arr, kapan) => {
     if (!arr.length) return '<div class="empty">Kosong.</div>';
@@ -512,6 +557,9 @@ function renderTodo() {
       const prio = d.prioritas || 'biasa';
       const prioClass = prio === 'sedang' ? 'prio-sedang' : prio === 'urgent' ? 'prio-urgent' : '';
       const moveLabel = kapan === 'hari_ini' ? '→ Besok' : '← Hari Ini';
+      const futureScheduleBadge = (kapan === 'besok' && item.targetTanggal && item.targetTanggal > tomorrow)
+        ? `<span class="badge blue">Jadwal: ${formatTanggal(item.targetTanggal)}</span>`
+        : '';
       return `
         <div class="todo-card ${prioClass}">
           <div class="todo-card-top">
@@ -521,6 +569,7 @@ function renderTodo() {
                 <span class="editable edit-input-sm" onclick="editTeksDariRef('${item.refId}')" title="Klik untuk edit">${esc(d.teks)}</span>
                 ${STATUS_BADGE[d.status] || ''}
                 ${renderPicBadge(d.pic)}
+                ${futureScheduleBadge}
                 ${renderDeadlineBadge(d)}
               </div>
               <div class="meta">${esc(d.proyekNama)} • ${formatTanggal(item.tanggal)}${d.infoGrup ? ' • Sudah info di grup' : ''}</div>

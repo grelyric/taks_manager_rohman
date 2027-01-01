@@ -57,14 +57,29 @@ function tampilNotifSalin() {
 // ============================================================
 let waContext = null;
 
+function isPlanWaContext() {
+  return !!(waContext && waContext.tipe === 'semua_catatan' && typeof catatanSubTab !== 'undefined' && catatanSubTab === 'plan');
+}
+
+function renderWaPlanControls() {
+  const picSel = document.getElementById('wa-plan-pic');
+  if (picSel) {
+    const cur = picSel.value;
+    picSel.innerHTML = '<option value="">Semua PIC</option><option value="__none">Belum Ditugaskan</option>' +
+      db.tim.map(m => `<option value="${m.id}">${esc(m.nama)}</option>`).join('');
+    picSel.value = cur;
+  }
+}
+
 function bukaTemplateWA(tipe, id1, id2) {
   waContext = { tipe, id1, id2 };
+  const isPlanWa = isPlanWaContext();
   const titleMap = {
     utama: 'Template WA — Daftar Tugas Utama',
     tugas: 'Template WA — Per Tugas',
     proyek: 'Template WA — Per Proyek',
     catatan: 'Template WA — Per Catatan',
-    semua_catatan: 'Template WA — Semua Catatan',
+    semua_catatan: isPlanWa ? 'Template WA — Plan / Next Task' : 'Template WA — Semua Catatan',
     timeline: 'Template WA — Timeline & Jadwal',
     laporan: 'Template WA — Laporan Atasan',
     selesai_pic: 'Template WA — Tugas Selesai',
@@ -72,12 +87,15 @@ function bukaTemplateWA(tipe, id1, id2) {
   };
   document.getElementById('wa-modal-title').textContent = titleMap[tipe] || 'Template Pesan WhatsApp';
   const isUtama = tipe === 'utama';
-  const hideGaya = isUtama || tipe === 'laporan';
+  const hideGaya = isUtama || tipe === 'laporan' || isPlanWa;
   document.getElementById('wa-gaya-wrap').style.display = hideGaya ? 'none' : 'flex';
   document.getElementById('wa-utama-controls').classList.toggle('hidden', !isUtama);
   document.getElementById('wa-timeline-controls')?.classList.toggle('hidden', tipe !== 'timeline');
+  document.getElementById('wa-plan-controls')?.classList.toggle('hidden', !isPlanWa);
   if (isUtama) {
     renderWaUtamaControls();
+  } else if (isPlanWa) {
+    renderWaPlanControls();
   }
   generateTemplateWA();
   document.getElementById('modal-wa').classList.remove('hidden');
@@ -389,26 +407,28 @@ function generateTemplateWA() {
       text += formatItemWAText(c, 'ringkas', '', '•');
     }
   } else if (tipe === 'semua_catatan') {
-    const list = getCatatanFiltered();
-    const labelTab = catatanSubTab === 'plan'
-      ? 'Rencana Tugas Selanjutnya (Plan / Next Task)'
-      : (catatanSubTab === 'spv' ? 'Catatan SPV' : 'Catatan Umum');
-    const emptyLabel = catatanSubTab === 'plan' ? '(Belum ada plan)' : '(Belum ada catatan)';
-    if (gaya === 'delegasi') {
-      text += `*Daftar ${labelTab}*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
-      text += list.length
-        ? list.map((c, i) => formatItemWAText(c, gaya, '', `${i + 1}.`)).join('\n\n')
-        : emptyLabel;
-    } else if (gaya === 'atasan') {
-      text += `*Rekap ${labelTab}*\nTanggal: ${formatTanggal(todayStr())}\nTotal: ${list.length}\n\n`;
-      text += list.length
-        ? list.map((c, i) => formatItemWAText(c, gaya, '', `${i + 1}.`)).join('\n\n')
-        : emptyLabel;
+    if (isPlanWaContext()) {
+      text = buildPlanWAText();
     } else {
-      text += `*Daftar ${labelTab}*\n`;
-      text += list.length
-        ? list.map((c, i) => formatItemWAText(c, 'ringkas', '', `${i + 1}.`)).join('\n')
-        : emptyLabel;
+      const list = getCatatanFiltered();
+      const labelTab = catatanSubTab === 'spv' ? 'Catatan SPV' : 'Catatan Umum';
+      const emptyLabel = '(Belum ada catatan)';
+      if (gaya === 'delegasi') {
+        text += `*Daftar ${labelTab}*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
+        text += list.length
+          ? list.map((c, i) => formatItemWAText(c, gaya, '', `${i + 1}.`)).join('\n\n')
+          : emptyLabel;
+      } else if (gaya === 'atasan') {
+        text += `*Rekap ${labelTab}*\nTanggal: ${formatTanggal(todayStr())}\nTotal: ${list.length}\n\n`;
+        text += list.length
+          ? list.map((c, i) => formatItemWAText(c, gaya, '', `${i + 1}.`)).join('\n\n')
+          : emptyLabel;
+      } else {
+        text += `*Daftar ${labelTab}*\n`;
+        text += list.length
+          ? list.map((c, i) => formatItemWAText(c, 'ringkas', '', `${i + 1}.`)).join('\n')
+          : emptyLabel;
+      }
     }
   } else if (tipe === 'timeline') {
     const fPic = document.getElementById('tl-filter-pic')?.value || '';
@@ -673,6 +693,126 @@ function buildUtamaPerPicDetailText(picFilter, useStrike) {
     });
   });
   return out.trim();
+}
+
+function buildPlanWAText() {
+  const mode = document.getElementById('wa-plan-mode')?.value || 'proyek_pic';
+  const picFilter = document.getElementById('wa-plan-pic')?.value || '';
+  const incProyek = !!document.getElementById('wa-plan-include-proyek')?.checked;
+  const incPrio = !!document.getElementById('wa-plan-include-prio')?.checked;
+  const incJadwal = !!document.getElementById('wa-plan-include-jadwal')?.checked;
+  const incTarget = !!document.getElementById('wa-plan-include-target')?.checked;
+  const incDetail = !!document.getElementById('wa-plan-include-detail')?.checked;
+  const incCatatan = !!document.getElementById('wa-plan-include-catatan')?.checked;
+
+  const baseList = getCatatanFiltered().filter(c => {
+    if (!picFilter) return true;
+    if (picFilter === '__none') return !c.pic;
+    return c.pic === picFilter;
+  });
+
+  if (!baseList.length) return '(Belum ada Plan / Next Task sesuai filter)';
+
+  const getPlanProyekNama = (c) => c.targetProyekId
+    ? (db.proyek.find(p => p.id === c.targetProyekId)?.nama || 'Umum / Belum Dipilih')
+    : 'Umum / Belum Dipilih';
+
+  const fmtPlanLines = (c, num, showProyekInline, showPicInline) => {
+    const meta = [];
+    if (showProyekInline && incProyek && c.targetProyekId) {
+      meta.push(`Proyek: ${getPlanProyekNama(c)}`);
+    }
+    if (showPicInline && c.pic) {
+      meta.push(`PIC: ${getPicInfo(c.pic)?.nama || '-'}`);
+    }
+    if (incPrio) meta.push(`Prioritas: ${getPrioLabel(c)}`);
+    if (incJadwal && (c.mulai || c.deadline)) {
+      const s = c.mulai ? formatTglPendek(c.mulai) : '?';
+      const e = c.deadline ? formatTglPendek(c.deadline) : '?';
+      meta.push(`Jadwal: ${s} - ${e}`);
+    }
+    const targetTxt = incTarget ? formatTargetText(c) : '';
+    let out = `${num}. ${c.teks}`;
+    if (meta.length) out += `\n   ${meta.join(' | ')}`;
+    if (targetTxt) out += `\n   Target Selesai: ${targetTxt}`;
+    if (incDetail && c.detail) out += `\n   Detail: ${c.detail.replace(/\n+/g, '; ')}`;
+    if (incCatatan && c.catatan) out += `\n   Catatan: ${c.catatan}`;
+    return out;
+  };
+
+  if (mode === 'per_pic' || mode === 'per_pic_detail') {
+    const isDetail = mode === 'per_pic_detail';
+    const members = picFilter
+      ? (picFilter === '__none' ? [null] : db.tim.filter(m => m.id === picFilter))
+      : [...db.tim, null];
+
+    const blocks = [];
+    members.forEach(m => {
+      const items = baseList.filter(c => (m ? c.pic === m.id : !c.pic));
+      if (!items.length) return;
+      const head = m
+        ? (isDetail ? `*${m.nama}* (${items.length} rencana)` : `Rencana Tugas Berikutnya — ${m.role || 'Staff IT'} (${m.nama})`)
+        : `*Belum Ditugaskan* (${items.length} rencana)`;
+      let block = `${head}\n`;
+      items.forEach((c, idx) => {
+        if (isDetail) {
+          block += fmtPlanLines(c, idx + 1, true, false) + '\n';
+        } else {
+          const extra = [];
+          if (incProyek && c.targetProyekId) extra.push(getPlanProyekNama(c));
+          if (incJadwal && (c.mulai || c.deadline)) {
+            extra.push(`${c.mulai ? formatTglPendek(c.mulai) : '?'} - ${c.deadline ? formatTglPendek(c.deadline) : '?'}`);
+          }
+          block += `${idx + 1}. ${c.teks}${extra.length ? ` (${extra.join(' | ')})` : ''}\n`;
+          if (incDetail && c.detail) block += `   Detail: ${c.detail.replace(/\n+/g, '; ')}\n`;
+          if (incCatatan && c.catatan) block += `   Catatan: ${c.catatan}\n`;
+        }
+      });
+      blocks.push(block.trim());
+    });
+    return blocks.length ? blocks.join('\n\n') : '(Tidak ada Plan untuk PIC yang dipilih)';
+  }
+
+  if (mode === 'standar') {
+    let text = `*DAFTAR PLAN / NEXT TASK*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
+    text += baseList.map((c, idx) => fmtPlanLines(c, idx + 1, true, true)).join('\n');
+    return text.trim();
+  }
+
+  // Default: proyek_pic (Per Target Proyek + PIC & Rangkuman)
+  let text = `*DAFTAR PLAN / NEXT TASK*\nUpdate: ${formatTanggal(todayStr())}\n\n`;
+  const byProyek = new Map();
+  const picCounts = {};
+  baseList.forEach(c => {
+    const key = incProyek ? getPlanProyekNama(c) : 'Semua Plan';
+    if (!byProyek.has(key)) byProyek.set(key, []);
+    byProyek.get(key).push(c);
+    const picNama = getPicInfo(c.pic)?.nama || 'Belum Ditugaskan';
+    picCounts[picNama] = (picCounts[picNama] || 0) + 1;
+  });
+
+  let no = 1;
+  byProyek.forEach((items, proyekNama) => {
+    const picNames = [];
+    items.forEach(c => {
+      const pn = getPicInfo(c.pic)?.nama;
+      if (pn && !picNames.includes(pn)) picNames.push(pn);
+    });
+    text += picNames.length
+      ? `*_${proyekNama}_* (PIC: ${picNames.join(', ')})\n`
+      : `*_${proyekNama}_*\n`;
+    items.forEach(c => {
+      text += fmtPlanLines(c, no, false, true) + '\n';
+      no++;
+    });
+    text += '\n';
+  });
+
+  text += '---\n*Rangkuman Plan per PIC:*\n';
+  Object.entries(picCounts).forEach(([nama, jumlah]) => {
+    text += `- ${nama}: ${jumlah} tugas\n`;
+  });
+  return text.trim();
 }
 
 function cetakDaftarTim() {

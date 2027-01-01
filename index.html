@@ -851,7 +851,7 @@
       <div class="todo-list" id="list-hari-ini"><div class="empty">Kosong.</div></div>
     </div>
     <div class="todo-col">
-      <div class="col-title besok">Besok <span class="count-badge" id="count-besok">0</span></div>
+      <div class="col-title besok"><span id="title-besok-label">Besok</span> <span class="count-badge" id="count-besok">0</span></div>
       <div class="todo-list" id="list-besok"><div class="empty">Kosong.</div></div>
     </div>
   </div>
@@ -2804,6 +2804,39 @@
         </label>
       </div>
     </div>
+    <div id="wa-plan-controls" class="hidden" style="margin-bottom:10px;padding:10px 12px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-sm);">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+        <select id="wa-plan-mode" onchange="generateTemplateWA()" style="width:auto;margin:0;height:32px;padding:0 10px;font-size:12.5px;">
+          <option value="proyek_pic">Per Target Proyek + PIC &amp; Rangkuman</option>
+          <option value="per_pic">Dipisah per PIC (Sendiri-sendiri)</option>
+          <option value="per_pic_detail">Per Tim / PIC (Lengkap + Jadwal &amp; Info)</option>
+          <option value="standar">Daftar Plan (Urut Daftar)</option>
+        </select>
+        <select id="wa-plan-pic" onchange="generateTemplateWA()" style="width:auto;margin:0;height:32px;padding:0 10px;font-size:12.5px;">
+          <option value="">Semua PIC</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px;">
+        <label class="checklist" style="margin:0;height:28px;">
+          <input type="checkbox" id="wa-plan-include-proyek" checked onchange="generateTemplateWA()"> Sertakan Target Proyek
+        </label>
+        <label class="checklist" style="margin:0;height:28px;">
+          <input type="checkbox" id="wa-plan-include-prio" checked onchange="generateTemplateWA()"> Sertakan Prioritas
+        </label>
+        <label class="checklist" style="margin:0;height:28px;">
+          <input type="checkbox" id="wa-plan-include-jadwal" checked onchange="generateTemplateWA()"> Sertakan Jadwal
+        </label>
+        <label class="checklist" style="margin:0;height:28px;">
+          <input type="checkbox" id="wa-plan-include-target" checked onchange="generateTemplateWA()"> Sertakan Target Selesai
+        </label>
+        <label class="checklist" style="margin:0;height:28px;">
+          <input type="checkbox" id="wa-plan-include-detail" checked onchange="generateTemplateWA()"> Sertakan Detail
+        </label>
+        <label class="checklist" style="margin:0;height:28px;">
+          <input type="checkbox" id="wa-plan-include-catatan" checked onchange="generateTemplateWA()"> Sertakan Catatan
+        </label>
+      </div>
+    </div>
     <textarea id="wa-preview" rows="12" style="font-family:inherit;font-size:13px;line-height:1.55;min-height:220px;"></textarea>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px;">
       <button class="ghost" onclick="tutupModalWA()">Batal</button>
@@ -3243,10 +3276,10 @@ PROYEK: [Nama Proyek atau Umum]
 <script src="js/storage.js?v=20270101a"></script>
 <script src="js/media.js?v=20261230c"></script>
 <script src="js/utama.js?v=20270101a"></script>
-<script src="js/catatan-todo.js?v=20270101a"></script>
+<script src="js/catatan-todo.js?v=20270101b"></script>
 <script src="js/timeline-selesai.js?v=20261230c"></script>
 <script src="js/laporan.js?v=20270101a"></script>
-<script src="js/wa.js?v=20261230a"></script>
+<script src="js/wa.js?v=20270101b"></script>
 <script src="js/import-ai.js?v=20261230a"></script>
 <script src="js/chat.js?v=20261230a"></script>
 <script src="js/auth.js?v=20270101a"></script>
