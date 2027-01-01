@@ -222,6 +222,79 @@ function renderTeamView() {
     .map(s => `<option value="${s.key}" ${sel === s.key ? 'selected' : ''}>${s.label}</option>`)
     .join('');
 
+  const renderSingleTeamCard = (p, t, num) => {
+    const prio = t.prioritas || 'biasa';
+    const prioCls = prio === 'urgent' ? 'prio-urgent' : prio === 'sedang' ? 'prio-sedang' : '';
+    const isMain = t.status === 'main';
+    const canSubmitReview = t.status !== 'review' && !isMain;
+    return `
+      <div class="team-card ${prioCls}">
+        <div class="team-card-top">
+          <div class="num">${num}.</div>
+          <div class="text">
+            <div class="title-line">
+              <span style="font-weight:600;color:var(--t1);${isMain ? 'text-decoration:line-through;color:var(--t3);' : ''}">${esc(t.teks)}</span>
+              ${STATUS_BADGE[t.status] || ''}
+              ${prio === 'urgent' ? '<span class="badge red">Urgent</span>' : prio === 'sedang' ? '<span class="badge orange">Sedang</span>' : ''}
+              ${renderDeadlineBadge(t)}
+            </div>
+            <div class="meta">Proyek: <b>${esc(p.nama)}</b> • Dibuat: ${formatTanggal(t.dibuat)}</div>
+            ${t.detail ? `<div class="task-detail" style="cursor:default;">Detail: ${esc(t.detail)}</div>` : ''}
+            ${t.catatan ? `<div class="task-note" style="cursor:default;">Catatan: ${esc(t.catatan)}</div>` : ''}
+            ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(t, `proyek|${p.id}|${t.id}`, false) : ''}
+          </div>
+        </div>
+        <div class="team-card-actions">
+          <select class="status-select" onchange="teamSetTaskStatus('${p.id}','${t.id}',this.value)" ${isMain ? 'disabled' : ''}>
+            ${teamStatusOpts(t.status)}
+          </select>
+          ${canSubmitReview ? `<button type="button" class="success small" onclick="teamSetTaskStatus('${p.id}','${t.id}','review')">Ajukan Review SPV</button>` : ''}
+          <input type="file" id="team-img-${p.id}-${t.id}" accept="image/*" multiple class="hidden" onchange="teamUploadTaskImages('${p.id}','${t.id}', this)">
+          <button type="button" class="ghost small" onclick="document.getElementById('team-img-${p.id}-${t.id}').click()">+ Upload Gambar</button>
+          <button type="button" class="ghost small" onclick="teamEditTaskNote('${p.id}','${t.id}')">Catatan / Kendala</button>
+        </div>
+      </div>
+    `;
+  };
+
+  const getParallelKey = (t) => {
+    if (!t || t.status === 'main' || !t.targetJam || !/^\d{2}:\d{2}$/.test(t.targetJam)) return '';
+    const d = t.deadline || t.mulai || today;
+    return `${d}|${t.targetJam}`;
+  };
+
+  const parallelBuckets = new Map();
+  filtered.forEach(({ p, t }, idx) => {
+    const k = getParallelKey(t);
+    if (!k) return;
+    if (!parallelBuckets.has(k)) parallelBuckets.set(k, []);
+    parallelBuckets.get(k).push({ p, t, num: idx + 1 });
+  });
+
+  const renderedParallelKeys = new Set();
+  const teamTasksHtml = filtered.length ? filtered.map(({ p, t }, idx) => {
+    const k = getParallelKey(t);
+    const bucket = k ? parallelBuckets.get(k) : null;
+    if (bucket && bucket.length > 1) {
+      if (renderedParallelKeys.has(k)) return '';
+      renderedParallelKeys.add(k);
+      const [datePart, jamPart] = k.split('|');
+      const dateLabel = datePart === today ? 'Hari Ini' : formatTglPendek(datePart);
+      return `
+        <div class="team-parallel-group">
+          <div class="team-parallel-head">
+            <span>Dikerjakan Bersamaan — Target Selesai Pukul ${esc(jamPart)} (${esc(dateLabel)})</span>
+            <span class="badge blue">${bucket.length} Tugas Paralel</span>
+          </div>
+          <div class="team-parallel-grid">
+            ${bucket.map(item => renderSingleTeamCard(item.p, item.t, item.num)).join('')}
+          </div>
+        </div>
+      `;
+    }
+    return renderSingleTeamCard(p, t, idx + 1);
+  }).join('') : '<div class="empty">Tidak ada tugas pada filter ini.</div>';
+
   panel.innerHTML = `
     <div class="team-view-head">
       <div>
@@ -243,40 +316,7 @@ function renderTeamView() {
     </div>
 
     <div class="team-task-list">
-      ${filtered.length ? filtered.map(({ p, t }, idx) => {
-        const prio = t.prioritas || 'biasa';
-        const prioCls = prio === 'urgent' ? 'prio-urgent' : prio === 'sedang' ? 'prio-sedang' : '';
-        const isMain = t.status === 'main';
-        const canSubmitReview = t.status !== 'review' && !isMain;
-        return `
-          <div class="team-card ${prioCls}">
-            <div class="team-card-top">
-              <div class="num">${idx + 1}.</div>
-              <div class="text">
-                <div class="title-line">
-                  <span style="font-weight:600;color:var(--t1);${isMain ? 'text-decoration:line-through;color:var(--t3);' : ''}">${esc(t.teks)}</span>
-                  ${STATUS_BADGE[t.status] || ''}
-                  ${prio === 'urgent' ? '<span class="badge red">Urgent</span>' : prio === 'sedang' ? '<span class="badge orange">Sedang</span>' : ''}
-                  ${renderDeadlineBadge(t)}
-                </div>
-                <div class="meta">Proyek: <b>${esc(p.nama)}</b> • Dibuat: ${formatTanggal(t.dibuat)}</div>
-                ${t.detail ? `<div class="task-detail" style="cursor:default;">Detail: ${esc(t.detail)}</div>` : ''}
-                ${t.catatan ? `<div class="task-note" style="cursor:default;">Catatan: ${esc(t.catatan)}</div>` : ''}
-                ${typeof renderTaskAttachmentsStrip === 'function' ? renderTaskAttachmentsStrip(t, `proyek|${p.id}|${t.id}`, false) : ''}
-              </div>
-            </div>
-            <div class="team-card-actions">
-              <select class="status-select" onchange="teamSetTaskStatus('${p.id}','${t.id}',this.value)" ${isMain ? 'disabled' : ''}>
-                ${teamStatusOpts(t.status)}
-              </select>
-              ${canSubmitReview ? `<button type="button" class="success small" onclick="teamSetTaskStatus('${p.id}','${t.id}','review')">Ajukan Review SPV</button>` : ''}
-              <input type="file" id="team-img-${p.id}-${t.id}" accept="image/*" multiple class="hidden" onchange="teamUploadTaskImages('${p.id}','${t.id}', this)">
-              <button type="button" class="ghost small" onclick="document.getElementById('team-img-${p.id}-${t.id}').click()">+ Upload Gambar</button>
-              <button type="button" class="ghost small" onclick="teamEditTaskNote('${p.id}','${t.id}')">Catatan / Kendala</button>
-            </div>
-          </div>
-        `;
-      }).join('') : '<div class="empty">Tidak ada tugas pada filter ini.</div>'}
+      ${teamTasksHtml}
     </div>
 
     ${myDoneAll.length ? `

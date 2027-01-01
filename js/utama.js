@@ -82,30 +82,75 @@ function hitungTargetJamOtomatis(durasi, satuan, baseJamStr) {
   return `${hh}:${mm}`;
 }
 
+function getTaskEffectiveDate(t) {
+  if (!t) return todayStr();
+  return t.deadline || t.mulai || todayStr();
+}
+
+function taskMatchesScheduleDate(t, targetDate) {
+  if (!t || !targetDate) return false;
+  const s = t.mulai || '';
+  const e = t.deadline || '';
+  if (s && e) return s <= targetDate && e >= targetDate;
+  if (e) return e === targetDate;
+  if (s) return s === targetDate;
+  return targetDate === todayStr();
+}
+
 function getPicLatestTargetJam(picId, refDate, excludeTaskId) {
-  if (!picId) return { activeCount: 0, latestJam: '', latestTaskName: '' };
+  if (!picId) return { activeCount: 0, planCount: 0, dateTaskCount: 0, latestJam: '', latestTaskName: '' };
   const targetDate = refDate || todayStr();
   let activeCount = 0;
+  let planCount = 0;
+  let dateTaskCount = 0;
   let latestJam = '';
   let latestTaskName = '';
 
-  db.proyek.forEach(p => {
-    p.tugas.forEach(t => {
-      if (t.status === 'main' || t.id === excludeTaskId) return;
-      if (t.pic !== picId) return;
-      activeCount++;
-      const tDate = t.deadline || '';
-      if (tDate && tDate !== targetDate) return;
-      if (t.targetJam && /^\d{2}:\d{2}$/.test(t.targetJam)) {
-        if (!latestJam || t.targetJam > latestJam) {
-          latestJam = t.targetJam;
-          latestTaskName = t.teks || '';
-        }
+  const inspectTask = (t, isPlan) => {
+    if (!t || t.status === 'main' || t.id === excludeTaskId) return;
+    if (t.pic !== picId) return;
+    if (isPlan) planCount++;
+    else activeCount++;
+    if (!taskMatchesScheduleDate(t, targetDate)) return;
+    dateTaskCount++;
+    if (t.targetJam && /^\d{2}:\d{2}$/.test(t.targetJam)) {
+      if (!latestJam || t.targetJam > latestJam) {
+        latestJam = t.targetJam;
+        latestTaskName = t.teks || '';
       }
-    });
+    }
+  };
+
+  db.proyek.forEach(p => {
+    (p.tugas || []).forEach(t => inspectTask(t, false));
+  });
+  db.catatan.forEach(c => {
+    inspectTask(c, true);
   });
 
-  return { activeCount, latestJam, latestTaskName };
+  return { activeCount, planCount, dateTaskCount, latestJam, latestTaskName };
+}
+
+function findSameTargetJamConflicts(picId, refDate, targetJam, excludeTaskId) {
+  if (!picId || !targetJam || !/^\d{2}:\d{2}$/.test(targetJam)) return [];
+  const targetDate = refDate || todayStr();
+  const conflicts = [];
+
+  const checkItem = (t, sumber) => {
+    if (!t || t.status === 'main' || t.id === excludeTaskId) return;
+    if (t.pic !== picId || t.targetJam !== targetJam) return;
+    if (!taskMatchesScheduleDate(t, targetDate)) return;
+    conflicts.push({ id: t.id, teks: t.teks, sumber });
+  };
+
+  db.proyek.forEach(p => {
+    (p.tugas || []).forEach(t => checkItem(t, p.nama));
+  });
+  db.catatan.forEach(c => {
+    checkItem(c, c.kategori === 'plan' ? 'Plan / Next Task' : 'Catatan');
+  });
+
+  return conflicts;
 }
 
 function updateAturPicInfo() {
@@ -120,22 +165,34 @@ function updateAturPicInfo() {
 
   const picObj = getPicInfo(picId);
   const picNama = picObj ? picObj.nama : 'PIC';
-  const refDate = document.getElementById('atur-deadline')?.value || todayStr();
-  const info = getPicLatestTargetJam(picId, refDate, aturRefId);
+  const refDate = document.getElementById('atur-deadline')?.value ||
+    document.getElementById('atur-mulai')?.value ||
+    todayStr();
+  const excludeId = aturRefId ? aturRefId.split('|').pop() : '';
+  const info = getPicLatestTargetJam(picId, refDate, excludeId);
   const dateLabel = refDate === todayStr() ? 'hari ini' : formatTglPendek(refDate);
 
   box.style.display = 'flex';
-  if (!info.activeCount) {
-    box.innerHTML = `<span>${esc(picNama)} belum ada tugas aktif.</span>`;
+  if (!info.activeCount && !info.planCount) {
+    box.innerHTML = `<span>${esc(picNama)} belum ada tugas aktif atau plan.</span>`;
     return;
   }
+
+  const countParts = [];
+  if (info.activeCount) countParts.push(`<b>${info.activeCount}</b> tugas aktif`);
+  if (info.planCount) countParts.push(`<b>${info.planCount}</b> plan/catatan`);
+  const summaryTxt = countParts.join(', ');
+
   if (!info.latestJam) {
-    box.innerHTML = `<span>${esc(picNama)} punya <b>${info.activeCount}</b> tugas aktif • Belum ada target jam selesai (${dateLabel}).</span>`;
+    const dateNote = info.dateTaskCount
+      ? `Ada <b>${info.dateTaskCount}</b> tugas pada ${dateLabel}, belum ada target jam selesai`
+      : `Belum ada target jam selesai (${dateLabel})`;
+    box.innerHTML = `<span>${esc(picNama)} punya ${summaryTxt} • ${dateNote}.</span>`;
     return;
   }
 
   box.innerHTML = `
-    <span>${esc(picNama)} punya <b>${info.activeCount}</b> tugas aktif • Jam terakhir (${dateLabel}): <b>${info.latestJam}</b></span>
+    <span>${esc(picNama)} punya ${summaryTxt} • Jam terakhir (${dateLabel}): <b>${info.latestJam}</b></span>
     <button type="button" class="ghost small atur-pic-btn" onclick="setTargetJamSetelah('${info.latestJam}')">+ Durasi dari ${info.latestJam}</button>
   `;
 }
@@ -186,7 +243,21 @@ function setTaskTargetSatuan(refId, val) {
 function setTaskTargetJam(refId, val) {
   const found = findTask(refId);
   if (!found) return;
-  found.task.targetJam = val || '';
+  const nextJam = val || '';
+  if (nextJam && found.task.pic) {
+    const refDate = getTaskEffectiveDate(found.task);
+    const conflicts = findSameTargetJamConflicts(found.task.pic, refDate, nextJam, found.task.id);
+    if (conflicts.length) {
+      const picNama = getPicInfo(found.task.pic)?.nama || 'PIC';
+      const dateLabel = refDate === todayStr() ? 'hari ini' : formatTglPendek(refDate);
+      const listTxt = conflicts.map(c => `- ${c.teks} (${c.sumber})`).join('\n');
+      if (!confirm(`Perhatian: ${picNama} sudah memiliki ${conflicts.length} tugas dengan target selesai pukul ${nextJam} (${dateLabel}):\n${listTxt}\n\nTetap atur di jam yang sama (dikerjakan bersamaan)?`)) {
+        renderTimeline();
+        return;
+      }
+    }
+  }
+  found.task.targetJam = nextJam;
   renderAll();
 }
 
@@ -1446,6 +1517,27 @@ function simpanModalAtur() {
   if (!found) return tutupModalAtur();
   const teks = document.getElementById('atur-teks').value.trim();
   if (!teks) return alert('Judul tugas tidak boleh kosong.');
+
+  const nextPic = document.getElementById('atur-pic').value;
+  const nextMulai = document.getElementById('atur-mulai').value || '';
+  const nextDeadline = document.getElementById('atur-deadline').value || '';
+  const nextTargetJam = document.getElementById('atur-target-jam').value || '';
+  const refDate = nextDeadline || nextMulai || todayStr();
+
+  if (nextPic && nextTargetJam) {
+    const conflicts = findSameTargetJamConflicts(nextPic, refDate, nextTargetJam, found.task.id);
+    if (conflicts.length) {
+      const picNama = getPicInfo(nextPic)?.nama || 'PIC';
+      const dateLabel = refDate === todayStr() ? 'hari ini' : formatTglPendek(refDate);
+      const listTxt = conflicts.map(c => `- ${c.teks} (${c.sumber})`).join('\n');
+      const ok = confirm(
+        `Perhatian: ${picNama} sudah memiliki ${conflicts.length} tugas dengan target selesai pukul ${nextTargetJam} (${dateLabel}):\n` +
+        `${listTxt}\n\nTetap simpan agar dikerjakan bersamaan di jam yang sama?`
+      );
+      if (!ok) return;
+    }
+  }
+
   found.task.teks = teks;
   let targetProyekId = null;
   if (found.tipe === 'proyek') {
@@ -1463,13 +1555,13 @@ function simpanModalAtur() {
     found.task.targetProyekId = (found.task.kategori === 'plan' && proyekSel) ? (proyekSel.value || '') : '';
   }
   found.task.prioritas = document.getElementById('atur-prio').value;
-  found.task.pic = document.getElementById('atur-pic').value;
-  found.task.mulai = document.getElementById('atur-mulai').value || '';
-  found.task.deadline = document.getElementById('atur-deadline').value || '';
+  found.task.pic = nextPic;
+  found.task.mulai = nextMulai;
+  found.task.deadline = nextDeadline;
   const durRaw = parseInt(document.getElementById('atur-target-durasi').value, 10);
   found.task.targetDurasi = (!isNaN(durRaw) && durRaw > 0) ? String(durRaw) : '';
   found.task.targetSatuan = document.getElementById('atur-target-satuan').value === 'jam' ? 'jam' : 'menit';
-  found.task.targetJam = document.getElementById('atur-target-jam').value || '';
+  found.task.targetJam = nextTargetJam;
   const tungguVal = (document.getElementById('atur-menunggu')?.value || '').trim();
   if (tungguVal) {
     if (!found.task.menunggu) found.task.menungguSejak = todayStr();

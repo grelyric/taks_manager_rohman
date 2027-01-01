@@ -2490,6 +2490,42 @@
     flex-direction: column;
     gap: 10px;
   }
+  .team-parallel-group {
+    padding: 12px;
+    border-radius: var(--r);
+    border: 1px solid rgba(124, 158, 255, 0.45);
+    background: rgba(124, 158, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .team-parallel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .team-parallel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 10px;
+    align-items: stretch;
+  }
+  .team-parallel-grid .team-card {
+    height: 100%;
+  }
+  .team-parallel-grid .team-card-actions {
+    margin-top: auto;
+  }
+  @media (max-width: 680px) {
+    .team-parallel-grid {
+      grid-template-columns: 1fr;
+    }
+  }
   .team-card {
     padding: 14px 16px;
     background: var(--bg-panel);
