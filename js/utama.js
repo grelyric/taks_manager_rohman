@@ -1278,10 +1278,20 @@ function updateTabBadges() {
 // RENDER ALL + AUTO-SAVE
 // ============================================================
 function renderAll(options) {
+  const opts = options || {};
+  const changed = Array.isArray(opts.changedSections) ? opts.changedSections : null;
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+  const editingProyekInline = !!(activeEl && activeEl.closest && activeEl.closest('#list-proyek .edit-input'));
+  const editingCatatanInline = !!(activeEl && activeEl.closest && activeEl.closest('#list-catatan .edit-input'));
+
   refreshFilterDropdowns();
   renderWorkloadBar();
-  renderProyek();
-  renderCatatan();
+  if (!(opts.fromRemote && editingProyekInline && (!changed || !changed.includes('proyek')))) {
+    renderProyek();
+  }
+  if (!(opts.fromRemote && editingCatatanInline && (!changed || !changed.includes('catatan')))) {
+    renderCatatan();
+  }
   refreshPilihanSumber();
   renderTodo();
   renderTimeline();
@@ -1397,13 +1407,21 @@ function renderAturMediaList() {
 
 async function onAturUploadImages(inputEl) {
   if (!aturRefId || !inputEl || !inputEl.files || !inputEl.files.length) return;
-  const found = findTask(aturRefId);
+  const targetRefId = aturRefId;
+  const found = findTask(targetRefId);
   if (!found || typeof uploadImagesToTask !== 'function') return;
+  const taskSnapshot = found.task;
+  const prevLen = Array.isArray(taskSnapshot.lampiran) ? taskSnapshot.lampiran.length : 0;
   const scope = (typeof isSpvUser === 'function' && !isSpvUser()) ? 'review' : 'spv';
-  const count = await uploadImagesToTask(found.task, inputEl.files, scope);
+  const count = await uploadImagesToTask(taskSnapshot, inputEl.files, scope);
   inputEl.value = '';
   if (count > 0) {
-    renderAturMediaList();
+    const liveFound = findTask(targetRefId);
+    if (liveFound && liveFound.task !== taskSnapshot && Array.isArray(taskSnapshot.lampiran)) {
+      if (!Array.isArray(liveFound.task.lampiran)) liveFound.task.lampiran = [];
+      taskSnapshot.lampiran.slice(prevLen).forEach(att => liveFound.task.lampiran.push(att));
+    }
+    if (aturRefId === targetRefId) renderAturMediaList();
     renderAll();
   }
 }

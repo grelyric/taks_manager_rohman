@@ -2,8 +2,9 @@
 initTheme();
 updateLockUI();
 updateSaveProgressUI();
+const authedAtBoot = initAuth();
 renderAll({ skipCloud: true });
-if (initAuth() && isSpvUser()) {
+if (authedAtBoot && isSpvUser()) {
   aktifkanTab(loadTabAktif());
   cekPengingatRefresh(false);
 }

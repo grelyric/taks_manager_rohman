@@ -398,10 +398,11 @@ function renderLaporanHarian(options) {
   const arsip = ensureLaporanHarianStore();
   const entry = arsip[lhSelectedDate] || { judul: '', isiHtml: '' };
 
-  if (opts.forceLoad || document.activeElement !== judulEl || opts.fromRemote) {
+  const remoteLhChanged = !!(opts.fromRemote && (!Array.isArray(opts.changedSections) || opts.changedSections.includes('laporanHarian')));
+  if (opts.forceLoad || (document.activeElement !== judulEl && (!opts.fromRemote || remoteLhChanged))) {
     judulEl.value = entry.judul || `Laporan Harian IT — ${formatTanggal(lhSelectedDate)}`;
   }
-  if (opts.forceLoad || document.activeElement !== editorEl || opts.fromRemote) {
+  if (opts.forceLoad || (document.activeElement !== editorEl && (!opts.fromRemote || remoteLhChanged))) {
     editorEl.innerHTML = entry.isiHtml || '';
   }
 

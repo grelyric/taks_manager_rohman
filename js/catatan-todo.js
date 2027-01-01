@@ -90,9 +90,17 @@ async function catatanUploadImages(catatanId, inputEl) {
   const c = db.catatan.find(x => x.id === catatanId);
   if (!c || !inputEl || !inputEl.files || !inputEl.files.length) return;
   if (typeof uploadImagesToTask !== 'function') return;
+  const prevLen = Array.isArray(c.lampiran) ? c.lampiran.length : 0;
   const count = await uploadImagesToTask(c, inputEl.files, 'spv');
   inputEl.value = '';
-  if (count > 0) renderAll();
+  if (count > 0) {
+    const liveC = db.catatan.find(x => x.id === catatanId);
+    if (liveC && liveC !== c && Array.isArray(c.lampiran)) {
+      if (!Array.isArray(liveC.lampiran)) liveC.lampiran = [];
+      c.lampiran.slice(prevLen).forEach(att => liveC.lampiran.push(att));
+    }
+    renderAll();
+  }
 }
 
 function pindahkanCatatanObjekKeProyek(c, proyekObj) {
@@ -418,6 +426,7 @@ function toggleTodoAuto() {
 
 function syncTodoAutoItems() {
   if (!isTodoAutoEnabled()) return;
+  if (typeof isSpvUser === 'function' && !isSpvUser()) return;
   const today = todayStr();
   const tomorrow = getTomorrowStr();
   const dismissed = getTodoAutoDismissedSet();

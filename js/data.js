@@ -60,14 +60,21 @@ const STATUS_BADGE = {
   main:     '<span class="badge green">Selesai di Main</span>'
 };
 
+const DB_SECTIONS = ['proyek', 'catatan', 'todo', 'selesai', 'tim', 'laporanHarian'];
+let dbLoadedFromStorage = false;
+
 // ====== LOAD DATA ======
 function loadData() {
+  dbLoadedFromStorage = false;
   // Coba v3 dulu
   try {
     const raw3 = localStorage.getItem(STORAGE_KEY);
     if (raw3) {
       const obj = JSON.parse(raw3);
-      if (obj && obj.proyek && obj.catatan && obj.todo && obj.selesai) return obj;
+      if (obj && obj.proyek && obj.catatan && obj.todo && obj.selesai) {
+        dbLoadedFromStorage = true;
+        return obj;
+      }
     }
   } catch (e) { console.warn('Load v3 error', e); }
 
@@ -81,6 +88,7 @@ function loadData() {
         const migrated = migrateV2ToV3(old);
         // Simpan langsung ke v3
         localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        dbLoadedFromStorage = true;
         return migrated;
       }
     }
@@ -154,14 +162,17 @@ let fileSaveTimer = null;
 function autoSave(options) {
   const opts = options || {};
   try {
+    if (typeof recordLocalDirtySections === 'function') {
+      recordLocalDirtySections(opts);
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     const flash = document.getElementById('saved-flash');
     if (flash) {
       if (opts.fromRemote) {
         flash.textContent = 'Data diperbarui real-time dari Cloud';
-      } else if (cloudReady && allowCloudPush) {
+      } else if (typeof cloudReady !== 'undefined' && cloudReady && typeof allowCloudPush !== 'undefined' && allowCloudPush) {
         flash.textContent = 'Menyimpan ke browser & Cloud...';
-      } else if (savedFileHandle) {
+      } else if (typeof savedFileHandle !== 'undefined' && savedFileHandle) {
         flash.textContent = 'Menyimpan ke browser & file HTML...';
       } else {
         flash.textContent = 'Tersimpan otomatis di browser';
@@ -170,12 +181,12 @@ function autoSave(options) {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => flash.classList.remove('show'), 1400);
     }
-    if (savedFileHandle && !opts.fromRemote) {
+    if (typeof savedFileHandle !== 'undefined' && savedFileHandle && !opts.fromRemote) {
       clearTimeout(fileSaveTimer);
       fileSaveTimer = setTimeout(() => writeToFileHandle(true), 800);
     }
-    if (!opts.skipCloud && !opts.fromRemote && !isApplyingRemote) {
-      scheduleCloudPush();
+    if (!opts.skipCloud && !opts.fromRemote && (typeof isApplyingRemote === 'undefined' || !isApplyingRemote)) {
+      if (typeof scheduleCloudPush === 'function') scheduleCloudPush(opts);
     }
   } catch (e) {
     alert('Gagal auto-save: ' + e.message + '\nMungkin storage browser penuh.');
@@ -198,15 +209,17 @@ function formatTanggal(iso) {
 }
 
 // Normalisasi struktur (jaga-jaga untuk data lama)
-function normalize() {
-  if (!Array.isArray(db.tim) || !db.tim.length) {
-    db.tim = [
+function normalizeDbObject(target) {
+  if (!target || typeof target !== 'object') return target;
+  if (!Array.isArray(target.tim) || !target.tim.length) {
+    target.tim = [
       { id: 'spv', nama: 'Saya (SPV)', role: 'SPV IT', warna: '#7c9eff', noAwal: 1 },
       { id: 'tim1', nama: 'Mahen', role: 'Developer', warna: '#5dd39e', noAwal: 1 },
       { id: 'tim2', nama: 'Staf IT', role: 'IT Support', warna: '#e5b567', noAwal: 1 }
     ];
   }
-  db.tim.forEach(m => {
+  target.tim.forEach(m => {
+    if (!m || typeof m !== 'object') return;
     if (typeof m.noAwal !== 'number' || isNaN(m.noAwal) || m.noAwal < 1) m.noAwal = 1;
     if (m.akses !== 'spv' && m.akses !== 'tim') {
       m.akses = (m.id === 'spv' || /spv/i.test(m.role || '')) ? 'spv' : 'tim';
@@ -223,7 +236,8 @@ function normalize() {
       m.pin = typeof m.pin === 'string' ? m.pin.trim() : '';
     }
   });
-  db.proyek.forEach(p => {
+  if (!Array.isArray(target.proyek)) target.proyek = [];
+  target.proyek.forEach(p => {
     if (!p.tugas) p.tugas = [];
     if (typeof p.collapsed !== 'boolean') p.collapsed = false;
     p.tugas.forEach(t => {
@@ -244,7 +258,8 @@ function normalize() {
       if (typeof t.menungguSejak !== 'string') t.menungguSejak = '';
     });
   });
-  db.catatan.forEach(c => {
+  if (!Array.isArray(target.catatan)) target.catatan = [];
+  target.catatan.forEach(c => {
     if (!c.status) c.status = 'todo';
     if (typeof c.infoGrup !== 'boolean') c.infoGrup = false;
     if (!c.dibuat) c.dibuat = todayStr();
@@ -263,35 +278,54 @@ function normalize() {
     if (typeof c.targetProyekId !== 'string') c.targetProyekId = '';
     if (c.kategori !== 'spv' && c.kategori !== 'plan') c.kategori = 'umum';
   });
-  db.todo = (db.todo || []).filter(t => t.refId);
-  if (!db.laporanHarian || typeof db.laporanHarian !== 'object') {
-    db.laporanHarian = { arsip: {} };
+  target.todo = (Array.isArray(target.todo) ? target.todo : []).filter(t => t && t.refId);
+  if (!Array.isArray(target.selesai)) target.selesai = [];
+  if (!target.laporanHarian || typeof target.laporanHarian !== 'object') {
+    target.laporanHarian = { arsip: {} };
   }
-  if (!db.laporanHarian.arsip || typeof db.laporanHarian.arsip !== 'object' || Array.isArray(db.laporanHarian.arsip)) {
-    db.laporanHarian.arsip = {};
+  if (!target.laporanHarian.arsip || typeof target.laporanHarian.arsip !== 'object' || Array.isArray(target.laporanHarian.arsip)) {
+    target.laporanHarian.arsip = {};
   }
-  if ((typeof db.laporanHarian.judul === 'string' && db.laporanHarian.judul.trim()) ||
-      (typeof db.laporanHarian.isiHtml === 'string' && db.laporanHarian.isiHtml.trim())) {
+  if ((typeof target.laporanHarian.judul === 'string' && target.laporanHarian.judul.trim()) ||
+      (typeof target.laporanHarian.isiHtml === 'string' && target.laporanHarian.isiHtml.trim())) {
     const tglMigrasi = todayStr();
-    if (!db.laporanHarian.arsip[tglMigrasi]) {
-      db.laporanHarian.arsip[tglMigrasi] = {
-        judul: db.laporanHarian.judul || '',
-        isiHtml: db.laporanHarian.isiHtml || '',
+    if (!target.laporanHarian.arsip[tglMigrasi]) {
+      target.laporanHarian.arsip[tglMigrasi] = {
+        judul: target.laporanHarian.judul || '',
+        isiHtml: target.laporanHarian.isiHtml || '',
         updatedAt: new Date().toISOString()
       };
     }
-    delete db.laporanHarian.judul;
-    delete db.laporanHarian.isiHtml;
+    delete target.laporanHarian.judul;
+    delete target.laporanHarian.isiHtml;
   }
-  Object.keys(db.laporanHarian.arsip).forEach(tgl => {
-    const item = db.laporanHarian.arsip[tgl];
+  Object.keys(target.laporanHarian.arsip).forEach(tgl => {
+    const item = target.laporanHarian.arsip[tgl];
     if (!item || typeof item !== 'object') {
-      delete db.laporanHarian.arsip[tgl];
+      delete target.laporanHarian.arsip[tgl];
       return;
     }
     if (typeof item.judul !== 'string') item.judul = '';
     if (typeof item.isiHtml !== 'string') item.isiHtml = '';
   });
+  return target;
+}
+
+function normalizeSectionData(sec, data) {
+  const temp = {
+    tim: sec === 'tim' ? data : [{ id: 'spv', nama: 'Saya (SPV)', role: 'SPV IT', warna: '#7c9eff', noAwal: 1, akses: 'spv', username: 'rohman', pin: '1234' }],
+    proyek: sec === 'proyek' ? data : [],
+    catatan: sec === 'catatan' ? data : [],
+    todo: sec === 'todo' ? data : [],
+    selesai: sec === 'selesai' ? data : [],
+    laporanHarian: sec === 'laporanHarian' ? data : { arsip: {} }
+  };
+  normalizeDbObject(temp);
+  return temp[sec];
+}
+
+function normalize() {
+  normalizeDbObject(db);
 }
 normalize();
 

@@ -342,10 +342,16 @@ async function teamUploadTaskImages(proyekId, tugasId, inputEl) {
   const t = p?.tugas.find(x => x.id === tugasId);
   if (!t || !inputEl || !inputEl.files || !inputEl.files.length) return;
   if (typeof uploadImagesToTask !== 'function') return;
+  const prevLen = Array.isArray(t.lampiran) ? t.lampiran.length : 0;
   const isDraft = t.status !== 'review';
   const count = await uploadImagesToTask(t, inputEl.files, 'review', isDraft);
   inputEl.value = '';
   if (count > 0) {
+    const liveTask = db.proyek.find(x => x.id === proyekId)?.tugas.find(x => x.id === tugasId);
+    if (liveTask && liveTask !== t && Array.isArray(t.lampiran)) {
+      if (!Array.isArray(liveTask.lampiran)) liveTask.lampiran = [];
+      t.lampiran.slice(prevLen).forEach(att => liveTask.lampiran.push(att));
+    }
     renderAll();
   }
 }
